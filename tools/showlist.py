@@ -7,11 +7,16 @@
 #   python tools\showlist.py
 
 import json
+import os
 import sys
 import urllib.request
 
 API = "http://localhost:8091/api/user_list"
-KEY = "REDACTED_API_KEY"
+
+# From the environment, never a literal. This key authenticates card
+# register/cancel/replace as well as user_list, so a copy pasted in here is a
+# copy published. Get one from /api-keys.html and export DEMO_SERVER_API_KEY.
+KEY = os.environ.get("DEMO_SERVER_API_KEY", "")
 
 VN = {"male": "Nam", "female": "Nu", "": "-"}
 ROLE = {"employee": "nhan vien", "contractor": "nha thau"}
@@ -19,6 +24,10 @@ ROLE = {"employee": "nhan vien", "contractor": "nha thau"}
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
+    if not KEY:
+        print("DEMO_SERVER_API_KEY is not set. /api/user_list will answer 401.")
+        print("Get a key from http://localhost:8091/api-keys.html")
+        return 1
     request = urllib.request.Request(API, headers={"API-Key": KEY})
     with urllib.request.urlopen(request, timeout=10) as response:
         body = json.loads(response.read().decode("utf-8"))

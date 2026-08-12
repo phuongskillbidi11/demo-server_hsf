@@ -1,12 +1,12 @@
 {
   "info": {
     "name": "demo-server - User List API",
-    "description": "GET /api/user_list. Requires an API-Key header. See .plans spec.md section 3 for the contract.",
+    "description": "GET /api/user_list. Requires an API-Key header. See .plans spec.md section 3 for the contract.\n\nThe apiKey variable ships empty on purpose - generate one at /api-keys.html and set it yourself. A key committed here is a key published.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:8091" },
-    { "key": "apiKey",  "value": "REDACTED_API_KEY" }
+    { "key": "apiKey",  "value": "" }
   ],
   "item": [
     {
