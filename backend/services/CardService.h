@@ -7,6 +7,8 @@
 #include "../database/Database.h"
 #include "../models/Card.h"
 
+class OutboxService;
+
 enum class CardOpStatus {
     OK,
     EMPLOYEE_NOT_FOUND,
@@ -22,7 +24,7 @@ struct CardOpResult {
 
 class CardService {
 public:
-    explicit CardService(Database& db) : db_(db) {}
+    CardService(Database& db, OutboxService& outbox) : db_(db), outbox_(outbox) {}
 
     std::vector<Card> list();
     std::vector<CardHistoryEntry> historyForEmployee(long long employeeId);
@@ -39,6 +41,7 @@ public:
 
 private:
     Database& db_;
+    OutboxService& outbox_;
 
     void logHistory(long long employeeId, const std::string& cardUid, const std::string& action,
                      const std::string& reason, const std::string& machineId);

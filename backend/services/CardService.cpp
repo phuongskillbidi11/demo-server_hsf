@@ -1,5 +1,6 @@
 #include "CardService.h"
 
+#include "OutboxService.h"
 #include "../utils/Time.h"
 
 namespace {
@@ -120,6 +121,7 @@ CardOpResult CardService::registerCard(const std::string& citizenId, const std::
     insert.step();
 
     logHistory(employeeId, cardUid, "REGISTER", "", machineId);
+    outbox_.enqueueCardIssued(employeeId, cardUid);   // inside the lock taken above, by design
 
     Statement fetch(db_.handle(), std::string(kListSelect) + "WHERE c.id = ?");
     fetch.bind(1, db_.lastInsertRowId());

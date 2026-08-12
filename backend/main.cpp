@@ -13,9 +13,11 @@
 #include "controllers/UserListController.h"
 #include "database/Database.h"
 #include "middleware/AuthMiddleware.h"
+#include "services/AmqpPublisher.h"
 #include "services/ApiKeyService.h"
 #include "services/CardService.h"
 #include "services/EmployeeService.h"
+#include "services/OutboxService.h"
 #include "services/RestLogService.h"
 #include "services/UserProfileSource.h"
 
@@ -69,7 +71,9 @@ int main(int argc, char** argv) {
     EmployeeService employeeService(db);
     try {
     UserProfileSource profileSource("config/user_profile.json");
-    CardService cardService(db);
+    AmqpPublisher publisher("config/rabbitmq.json");
+    OutboxService outbox(db, profileSource, publisher);
+    CardService cardService(db, outbox);
     ApiKeyService apiKeyService(db);
     RestLogService restLogService(db);
     AuthMiddleware auth(apiKeyService);
