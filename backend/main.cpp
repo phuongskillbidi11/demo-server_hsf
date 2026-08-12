@@ -10,6 +10,7 @@
 #include "controllers/DashboardController.h"
 #include "controllers/EmployeeController.h"
 #include "controllers/RestLogController.h"
+#include "controllers/UserListController.h"
 #include "database/Database.h"
 #include "middleware/AuthMiddleware.h"
 #include "services/ApiKeyService.h"
@@ -85,6 +86,8 @@ int main(int argc, char** argv) {
     ApiKeyController apiKeyController(server, apiKeyService);
     DashboardController dashboardController(server, db);
     RestLogController restLogController(server, restLogService);
+    UserListController userListController(server, cardService, profileSource, auth,
+                                          restLogService, apiKeyService);
 
     server.set_error_handler([](const httplib::Request&, httplib::Response& res) {
         if (res.body.empty()) {
