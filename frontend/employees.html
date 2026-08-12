@@ -26,7 +26,10 @@
         </div>
     </nav>
 
-    <div class="container">
+    <!-- container-fluid, not container: eleven ruled columns at full text size do
+         not fit inside Bootstrap's fixed max-width, and the first thing to fall off
+         the right edge is the Edit/Delete column. -->
+    <div class="container-fluid px-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h3>Employees</h3>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#employeeModal" onclick="openCreateModal()">
@@ -48,8 +51,11 @@
             </div>
             <div class="col-md-2">
                 <select class="form-select" id="sortDirSelect">
+                    <!-- Newest first by default: page 1 then shows the ten most
+                         recently added people, which is what anyone opening this
+                         page is usually looking for. -->
+                    <option value="desc" selected>Descending</option>
                     <option value="asc">Ascending</option>
-                    <option value="desc">Descending</option>
                 </select>
             </div>
             <div class="col-md-2">
@@ -62,22 +68,6 @@
         </div>
         <div class="data-table-wrap">
             <table class="table table-hover data-table">
-                <!-- Widths chosen to total under the content area so the whole row
-                     is visible without scrolling sideways. The wrapper still allows
-                     it on a narrow screen rather than crushing the columns. -->
-                <colgroup>
-                    <col style="width: 6rem">   <!-- Employee ID   -->
-                    <col style="width: 12rem">  <!-- Full Name     -->
-                    <col style="width: 8rem">   <!-- Citizen ID    -->
-                    <col style="width: 4rem">   <!-- Gender        -->
-                    <col style="width: 6.5rem"> <!-- Role          -->
-                    <col style="width: 6.5rem"> <!-- Valid Until   -->
-                    <col style="width: 10rem">  <!-- Department    -->
-                    <col style="width: 9rem">   <!-- Card UID      -->
-                    <col style="width: 3.5rem"> <!-- Card          -->
-                    <col style="width: 9rem">   <!-- Registered    -->
-                    <col style="width: 6rem">   <!-- actions       -->
-                </colgroup>
                 <thead>
                     <tr>
                         <th>Employee ID</th>
@@ -96,6 +86,10 @@
                 <tbody id="employeeTableBody">
                 </tbody>
             </table>
+        </div>
+        <div class="pager">
+            <span class="row-count" id="pageInfo">&nbsp;</span>
+            <div class="pager-buttons" id="pagerButtons"></div>
         </div>
     </div>
 
@@ -232,13 +226,39 @@
             }
         }
 
+        // Paging is done here rather than in SQL: /api/employees has no LIMIT or
+        // OFFSET, so the server sends the whole list either way. At plant size that
+        // is a few hundred rows and costs nothing. If it ever reaches thousands the
+        // fix is server-side paging, not a bigger page here.
+        const PAGE_SIZE = 10;
+        let allEmployees = [];
+        let currentPage = 1;
+
         async function loadEmployees() {
             const params = new URLSearchParams({
                 search: document.getElementById("searchInput").value,
                 sort_by: document.getElementById("sortBySelect").value,
                 sort_dir: document.getElementById("sortDirSelect").value,
             });
-            const employees = await apiRequest(`/api/employees?${params.toString()}`);
+            allEmployees = await apiRequest(`/api/employees?${params.toString()}`);
+            currentPage = 1;
+            renderPage();
+        }
+
+        function goToPage(page) {
+            currentPage = page;
+            renderPage();
+            document.querySelector(".data-table-wrap").scrollIntoView({ block: "nearest" });
+        }
+
+        function renderPage() {
+            const total = allEmployees.length;
+            const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+            if (currentPage > pageCount) currentPage = pageCount;
+
+            const start = (currentPage - 1) * PAGE_SIZE;
+            const employees = allEmployees.slice(start, start + PAGE_SIZE);
+
             const tbody = document.getElementById("employeeTableBody");
             const dash = `<span class="text-muted">-</span>`;
             tbody.innerHTML = employees.map((e) => `
@@ -262,10 +282,27 @@
                 </tr>
             `).join("") || `<tr><td colspan="11" class="text-center text-muted py-4">No employees found</td></tr>`;
 
-            const contractors = employees.filter((e) => e.role === "contractor").length;
-            const carded = employees.filter((e) => e.card_status === "ACTIVE").length;
+            // Totals describe the whole result set, not the page being looked at.
+            const contractors = allEmployees.filter((e) => e.role === "contractor").length;
+            const carded = allEmployees.filter((e) => e.card_status === "ACTIVE").length;
             document.getElementById("rowCount").textContent =
-                `${employees.length} nguoi  ·  ${contractors} nha thau  ·  ${carded} dang giu the`;
+                `${total} nguoi  ·  ${contractors} nha thau  ·  ${carded} dang giu the`;
+
+            document.getElementById("pageInfo").textContent = total === 0
+                ? ""
+                : `Dong ${start + 1}-${Math.min(start + PAGE_SIZE, total)} / ${total}   (trang ${currentPage}/${pageCount})`;
+
+            const buttons = [];
+            const disabledPrev = currentPage === 1 ? "disabled" : "";
+            const disabledNext = currentPage === pageCount ? "disabled" : "";
+            buttons.push(`<button class="btn btn-sm btn-outline-secondary" ${disabledPrev} onclick="goToPage(${currentPage - 1})">&laquo;</button>`);
+            for (let p = 1; p <= pageCount; p++) {
+                buttons.push(
+                    `<button class="btn btn-sm ${p === currentPage ? "btn-primary" : "btn-outline-secondary"}" onclick="goToPage(${p})">${p}</button>`
+                );
+            }
+            buttons.push(`<button class="btn btn-sm btn-outline-secondary" ${disabledNext} onclick="goToPage(${currentPage + 1})">&raquo;</button>`);
+            document.getElementById("pagerButtons").innerHTML = pageCount > 1 ? buttons.join("") : "";
         }
 
         document.getElementById("searchInput").addEventListener("keyup", (e) => {

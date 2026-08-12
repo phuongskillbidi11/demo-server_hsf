@@ -33,64 +33,67 @@ body {
    --------------------------------------------------------------------------- */
 
 .data-table-wrap {
-    max-height: 65vh;          /* the page never grows past one screen */
-    overflow: auto;            /* rows scroll, header stays */
-    border: 1px solid #dee2e6;
+    overflow-x: auto;          /* scrolls sideways on a narrow screen; never truncates */
+    border: 1px solid #b8c2cc;
     border-radius: 0.5rem;
     background: #fff;
 }
 
 .data-table {
     margin-bottom: 0;
-    table-layout: fixed;       /* columns stop resizing as content changes */
     width: 100%;
+    border-collapse: collapse;
 }
 
-/* Sticky header. Without it you lose track of which column you are reading
-   about forty rows in, which is exactly when it matters. */
+/* Ruled cells. Ten columns of unruled text is a wall -- the lines are what let
+   the eye track one row across without sliding into the next. */
+.data-table th,
+.data-table td {
+    border: 1px solid #d3dae1;
+    padding: 0.6rem 0.7rem;
+    vertical-align: middle;
+    white-space: nowrap;       /* no ellipsis anywhere: a cut-off value is a lie */
+}
+
+/* Sticky header: at page size 10 it rarely matters, but it costs nothing and
+   holds up if the page size is raised later. */
 .data-table thead th {
     position: sticky;
     top: 0;
     z-index: 2;
-    background: #f8f9fa;
-    border-bottom: 2px solid #dee2e6;
-    font-size: 0.8rem;
+    background: #eef2f6;
+    border-bottom: 2px solid #b8c2cc;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-    color: #495057;
-    white-space: nowrap;
-    padding: 0.6rem 0.5rem;
+    color: #2c3e50;
 }
 
-.data-table td {
-    padding: 0.55rem 0.5rem;
-    vertical-align: middle;
-    font-size: 0.9rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;       /* one row is one line, always */
-}
-
-/* Codes, ID numbers, card UIDs and timestamps: fixed-width digits so the
-   columns line up vertically instead of drifting with the glyph widths. */
+/* Fixed-width digits so codes, citizen ids and timestamps line up down the
+   column instead of drifting with the glyph widths. */
 .data-table .cell-mono {
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-    font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
 }
 
 .data-table .cell-center { text-align: center; }
 .data-table .cell-end    { text-align: end; }
 
-/* Long free text -- names, departments -- may wrap rather than be cut off,
-   because a truncated name is useless. */
-.data-table .cell-text {
-    white-space: normal;
-    word-break: break-word;
+.data-table tbody tr:nth-child(even) { background-color: #fafbfc; }
+.data-table tbody tr:hover           { background-color: #eaf2fb; }
+
+.pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
 }
 
-.data-table tbody tr:hover { background-color: #f1f5f9; }
+.pager .pager-buttons {
+    display: flex;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+}
 
 .table-toolbar {
     display: flex;
@@ -106,12 +109,9 @@ body {
     white-space: nowrap;
 }
 
-/* Icon buttons: "Edit"/"Delete" spelled out cost about 6rem of a row that has
-   eleven columns to fit. The title attribute keeps them discoverable. */
 .data-table .btn-icon {
-    padding: 0.15rem 0.45rem;
+    padding: 0.2rem 0.5rem;
     line-height: 1.2;
-    font-size: 0.9rem;
 }
 
 #restLogPanel {
