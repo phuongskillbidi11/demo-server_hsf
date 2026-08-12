@@ -79,7 +79,13 @@
                         <th>Department</th>
                         <th>Card UID</th>
                         <th class="cell-center">Card Status</th>
-                        <th>Registered</th>
+                        <!-- Two different moments, and they are not the same one:
+                             Created is when the person's record was typed in;
+                             Card Issued is when a card was mapped to their CCCD at
+                             the machine, which may be hours or days later and is
+                             empty until it happens. -->
+                        <th>Created</th>
+                        <th>Card Issued</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -93,8 +99,11 @@
         </div>
     </div>
 
+    <!-- modal-xl and two columns: the single-column version ran past the bottom of
+         the screen, so every registration meant scrolling to find Save. Wide fits
+         on one screen with nothing hidden. -->
     <div class="modal fade" id="employeeModal" tabindex="-1">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-xl">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="employeeModalTitle">Add Employee</h5>
@@ -102,68 +111,83 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="employeeId">
-                    <div class="mb-2">
-                        <label class="form-label">Employee Code</label>
-                        <input type="text" class="form-control" id="employeeCode">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Full Name</label>
-                        <input type="text" class="form-control" id="fullName">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Citizen ID</label>
-                        <input type="text" class="form-control" id="citizenId">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Birth Date</label>
-                        <input type="date" class="form-control" id="birthday">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Department</label>
-                        <input type="text" class="form-control" id="department">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Position</label>
-                        <input type="text" class="form-control" id="position">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Phone</label>
-                        <input type="text" class="form-control" id="phone">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Gender</label>
-                        <select class="form-select" id="gender">
-                            <option value="">Not recorded</option>
-                            <option value="female">Female</option>
-                            <option value="male">Male</option>
-                        </select>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Role</label>
-                        <select class="form-select" id="role" onchange="onRoleChanged()">
-                            <option value="employee">Nhan vien</option>
-                            <option value="contractor">Nha thau</option>
-                        </select>
-                    </div>
-                    <!-- Only a contractor has a contract window. The fields are hidden
-                         rather than merely ignored for employees, so nobody fills them
-                         in and then wonders why the value vanished on save. -->
-                    <div id="contractFields" style="display: none;">
-                        <div class="mb-2">
-                            <label class="form-label">Hop dong tu ngay</label>
-                            <input type="date" class="form-control" id="startDate">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <h6 class="text-muted border-bottom pb-2 mb-3">Thong tin ca nhan</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Employee Code</label>
+                                <input type="text" class="form-control" id="employeeCode">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Full Name</label>
+                                <input type="text" class="form-control" id="fullName">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Citizen ID</label>
+                                <input type="text" class="form-control" id="citizenId">
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label">Birth Date</label>
+                                    <input type="date" class="form-control" id="birthday">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Gender</label>
+                                    <select class="form-select" id="gender">
+                                        <option value="">Not recorded</option>
+                                        <option value="female">Nu</option>
+                                        <option value="male">Nam</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Phone</label>
+                                <input type="text" class="form-control" id="phone">
+                            </div>
                         </div>
-                        <div class="mb-2">
-                            <label class="form-label">Den ngay</label>
-                            <input type="date" class="form-control" id="expiryDate">
+
+                        <div class="col-md-6">
+                            <h6 class="text-muted border-bottom pb-2 mb-3">Cong viec va hop dong</h6>
+                            <div class="mb-3">
+                                <label class="form-label">Department</label>
+                                <input type="text" class="form-control" id="department">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Position</label>
+                                <input type="text" class="form-control" id="position">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Role</label>
+                                <select class="form-select" id="role" onchange="onRoleChanged()">
+                                    <option value="employee">Nhan vien</option>
+                                    <option value="contractor">Nha thau</option>
+                                </select>
+                            </div>
+                            <!-- Always visible, disabled for an employee rather than
+                                 hidden: a field that vanishes leaves you wondering
+                                 whether it exists at all, which is the question that
+                                 sent us round this loop in the first place. -->
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label">Hop dong tu ngay</label>
+                                    <input type="date" class="form-control" id="startDate">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Den ngay (expiry)</label>
+                                    <input type="date" class="form-control" id="expiryDate">
+                                </div>
+                                <div class="col-12">
+                                    <small class="text-muted" id="contractHint"></small>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Status</label>
+                                <select class="form-select" id="status">
+                                    <option value="1">Active</option>
+                                    <option value="0">Inactive</option>
+                                </select>
+                            </div>
                         </div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Status</label>
-                        <select class="form-select" id="status">
-                            <option value="1">Active</option>
-                            <option value="0">Inactive</option>
-                        </select>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -220,14 +244,20 @@
 
         function onRoleChanged() {
             const isContractor = document.getElementById("role").value === "contractor";
-            document.getElementById("contractFields").style.display = isContractor ? "" : "none";
+            const start = document.getElementById("startDate");
+            const expiry = document.getElementById("expiryDate");
+            start.disabled = !isContractor;
+            expiry.disabled = !isContractor;
             if (!isContractor) {
-                // Cleared, not just hidden: the server rejects an employee that
-                // carries a contract window, and leaving stale values in hidden
-                // inputs turns a role change into a 400 nobody can see the cause of.
-                document.getElementById("startDate").value = "";
-                document.getElementById("expiryDate").value = "";
+                // Cleared as well as disabled: the server rejects an employee that
+                // carries a contract window, and a stale value left in a greyed-out
+                // input turns a role change into a 400 with no visible cause.
+                start.value = "";
+                expiry.value = "";
             }
+            document.getElementById("contractHint").textContent = isContractor
+                ? "Bat buoc voi nha thau. Ngay ket thuc chinh la expiry_date gui len RabbitMQ."
+                : "Chi nha thau moi co hop dong co han. Nhan vien de trong.";
         }
 
         async function saveEmployee() {
@@ -317,13 +347,14 @@
                     <td class="cell-text" title="${escapeHtml(e.department)}">${escapeHtml(e.department) || dash}</td>
                     <td class="cell-mono">${escapeHtml(e.card_uid) || dash}</td>
                     <td class="cell-center">${e.card_status ? `<span class="card-status-${e.card_status.toLowerCase()}">${e.card_status}</span>` : dash}</td>
-                    <td class="cell-mono" title="${escapeHtml(e.registration_time)}">${formatDateTime(e.registration_time) || dash}</td>
+                    <td class="cell-mono">${formatDateTime(e.created_at) || dash}</td>
+                    <td class="cell-mono">${formatDateTime(e.registration_time) || dash}</td>
                     <td class="cell-end">
                         <button class="btn btn-sm btn-outline-primary btn-icon" title="Sua" onclick="openEditModal(${e.id})">&#9998;</button>
                         <button class="btn btn-sm btn-outline-danger btn-icon" title="Xoa" onclick="deleteEmployee(${e.id})">&#10005;</button>
                     </td>
                 </tr>
-            `).join("") || `<tr><td colspan="11" class="text-center text-muted py-4">No employees found</td></tr>`;
+            `).join("") || `<tr><td colspan="12" class="text-center text-muted py-4">No employees found</td></tr>`;
 
             // Totals describe the whole result set, not the page being looked at.
             const contractors = allEmployees.filter((e) => e.role === "contractor").length;

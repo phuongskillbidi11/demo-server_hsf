@@ -26,20 +26,23 @@
         </div>
     </nav>
 
-    <div class="container">
+    <div class="container-fluid px-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h3>API Key Management</h3>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createModal">+ Generate API-Key</button>
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-hover bg-white align-middle">
+        <div class="table-toolbar">
+            <span class="row-count" id="rowCount">&nbsp;</span>
+        </div>
+        <div class="data-table-wrap">
+            <table class="table table-hover data-table">
                 <thead>
                     <tr>
                         <th>Gateway Name</th>
                         <th>API-Key</th>
                         <th>Description</th>
-                        <th>Enabled</th>
+                        <th class="cell-center">Enabled</th>
                         <th>Expires</th>
                         <th>Created</th>
                         <th></th>
@@ -47,6 +50,10 @@
                 </thead>
                 <tbody id="keyTableBody"></tbody>
             </table>
+        </div>
+        <div class="pager">
+            <span class="row-count" id="pageInfo">&nbsp;</span>
+            <div class="pager-buttons" id="pagerButtons"></div>
         </div>
     </div>
 
@@ -108,26 +115,63 @@
             loadKeys();
         });
 
+        const PAGE_SIZE = 10;
+        let allKeys = [];
+        let currentPage = 1;
+
         async function loadKeys() {
-            const keys = await apiRequest("/api/api-keys");
+            allKeys = await apiRequest("/api/api-keys");
+            currentPage = 1;
+            renderPage();
+        }
+
+        function goToPage(page) {
+            currentPage = page;
+            renderPage();
+        }
+
+        function renderPage() {
+            const total = allKeys.length;
+            const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+            if (currentPage > pageCount) currentPage = pageCount;
+            const start = (currentPage - 1) * PAGE_SIZE;
+            const keys = allKeys.slice(start, start + PAGE_SIZE);
+            const dash = `<span class="text-muted">-</span>`;
+
             document.getElementById("keyTableBody").innerHTML = keys.map((k) => `
                 <tr>
                     <td>${escapeHtml(k.gateway_name)}</td>
-                    <td><code>${escapeHtml(k.api_key)}</code></td>
-                    <td>${escapeHtml(k.description)}</td>
-                    <td>${k.enabled
+                    <td class="cell-mono cell-wrap">${escapeHtml(k.api_key)}</td>
+                    <td>${escapeHtml(k.description) || dash}</td>
+                    <td class="cell-center">${k.enabled
                         ? '<span class="badge bg-success">Enabled</span>'
                         : '<span class="badge bg-secondary">Disabled</span>'}</td>
-                    <td>${k.expired_at ? formatDateTime(k.expired_at) : "Never"}</td>
-                    <td>${formatDateTime(k.created_at)}</td>
-                    <td class="text-end">
+                    <td class="cell-mono">${k.expired_at ? formatDateTime(k.expired_at) : "Never"}</td>
+                    <td class="cell-mono">${formatDateTime(k.created_at)}</td>
+                    <td class="cell-end">
                         <button class="btn btn-sm btn-outline-secondary" onclick="viewUsage(${k.id})">Usage</button>
                         <button class="btn btn-sm btn-outline-warning" onclick="regenerateKey(${k.id})">Regenerate</button>
                         <button class="btn btn-sm btn-outline-${k.enabled ? "secondary" : "success"}" onclick="toggleKey(${k.id}, ${!k.enabled})">${k.enabled ? "Disable" : "Enable"}</button>
                         <button class="btn btn-sm btn-outline-danger" onclick="deleteKey(${k.id})">Delete</button>
                     </td>
                 </tr>
-            `).join("") || `<tr><td colspan="7" class="text-center text-muted">No API-Keys yet</td></tr>`;
+            `).join("") || `<tr><td colspan="7" class="text-center text-muted py-4">No API-Keys yet</td></tr>`;
+
+            const enabled = allKeys.filter((k) => k.enabled).length;
+            document.getElementById("rowCount").textContent =
+                `${total} key  ·  ${enabled} dang bat  ·  ${total - enabled} da tat`;
+
+            document.getElementById("pageInfo").textContent = total === 0
+                ? ""
+                : `Dong ${start + 1}-${Math.min(start + PAGE_SIZE, total)} / ${total}   (trang ${currentPage}/${pageCount})`;
+
+            const buttons = [];
+            buttons.push(`<button class="btn btn-sm btn-outline-secondary" ${currentPage === 1 ? "disabled" : ""} onclick="goToPage(${currentPage - 1})">&laquo;</button>`);
+            for (let p = 1; p <= pageCount; p++) {
+                buttons.push(`<button class="btn btn-sm ${p === currentPage ? "btn-primary" : "btn-outline-secondary"}" onclick="goToPage(${p})">${p}</button>`);
+            }
+            buttons.push(`<button class="btn btn-sm btn-outline-secondary" ${currentPage === pageCount ? "disabled" : ""} onclick="goToPage(${currentPage + 1})">&raquo;</button>`);
+            document.getElementById("pagerButtons").innerHTML = pageCount > 1 ? buttons.join("") : "";
         }
 
         async function createKey() {

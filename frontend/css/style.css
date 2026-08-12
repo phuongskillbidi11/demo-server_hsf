@@ -77,6 +77,15 @@ body {
 .data-table .cell-center { text-align: center; }
 .data-table .cell-end    { text-align: end; }
 
+/* For values too long to sit on one line without pushing everything else off the
+   screen -- a 64-character API key, mainly. Wrapping beats both truncating it,
+   which makes it uncopyable, and letting it run, which hides the buttons. */
+.data-table .cell-wrap {
+    white-space: normal;
+    word-break: break-all;
+    max-width: 20rem;
+}
+
 .data-table tbody tr:nth-child(even) { background-color: #fafbfc; }
 .data-table tbody tr:hover           { background-color: #eaf2fb; }
 
