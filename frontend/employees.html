@@ -64,6 +64,7 @@
                         <th>Employee ID</th>
                         <th>Full Name</th>
                         <th>Citizen ID</th>
+                        <th>Gender</th>
                         <th>Department</th>
                         <th>Card UID</th>
                         <th>Card Status</th>
@@ -223,6 +224,7 @@
                     <td>${escapeHtml(e.employee_code)}</td>
                     <td>${escapeHtml(e.full_name)}</td>
                     <td>${escapeHtml(e.citizen_id)}</td>
+                    <td>${e.gender === "female" ? "Nu" : e.gender === "male" ? "Nam" : `<span class="text-muted">-</span>`}</td>
                     <td>${escapeHtml(e.department)}</td>
                     <td>${escapeHtml(e.card_uid) || "-"}</td>
                     <td>${e.card_status ? `<span class="card-status-${e.card_status.toLowerCase()}">${e.card_status}</span>` : "-"}</td>
@@ -232,7 +234,7 @@
                         <button class="btn btn-sm btn-outline-danger" onclick="deleteEmployee(${e.id})">Delete</button>
                     </td>
                 </tr>
-            `).join("") || `<tr><td colspan="8" class="text-center text-muted">No employees found</td></tr>`;
+            `).join("") || `<tr><td colspan="9" class="text-center text-muted">No employees found</td></tr>`;
         }
 
         document.getElementById("searchInput").addEventListener("keyup", (e) => {
