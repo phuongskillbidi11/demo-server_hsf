@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <mutex>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <utility>
@@ -69,7 +70,8 @@ bool replyOk(amqp_rpc_reply_t reply, const char* operation) {
 }  // namespace
 
 struct AmqpPublisher::Impl {
-    explicit Impl(const std::string& configPath) : config(loadConfig(configPath)) {}
+    explicit Impl(const std::string& configPath)
+        : path(configPath), config(loadConfig(configPath)) {}
 
     ~Impl() {
         if (connection && connected) {
@@ -80,9 +82,75 @@ struct AmqpPublisher::Impl {
     }
 
     bool publish(const std::string& body) {
-        if (publishOnce(body)) return true;
-        return publishOnce(body);
+        // The drain thread is the only caller today, but the admin page can now
+        // reconfigure underneath it, so the lock is no longer optional.
+        std::lock_guard<std::mutex> lock(mutex);
+        lastError.clear();
+        if (publishOnce(body) || publishOnce(body)) {
+            lastOk = true;
+            return true;
+        }
+        lastOk = false;
+        if (lastError.empty()) lastError = "publish failed";
+        return false;
     }
+
+    AmqpPublisher::Settings settings() {
+        std::lock_guard<std::mutex> lock(mutex);
+        AmqpPublisher::Settings s;
+        s.host = config.host;
+        s.port = config.port;
+        s.vhost = config.vhost;
+        s.user = config.user;
+        s.exchange = config.exchange;
+        s.routingKey = config.routingKey;
+        s.passwordSet = !config.password.empty();
+        s.passwordFromEnvironment = std::getenv("RABBITMQ_PASSWORD") != nullptr;
+        return s;
+    }
+
+    std::string applySettings(const AmqpPublisher::Settings& s, const std::string& password) {
+        std::lock_guard<std::mutex> lock(mutex);
+        AmqpConfig next = config;
+        next.host = s.host;
+        next.port = s.port;
+        next.vhost = s.vhost;
+        next.user = s.user;
+        next.exchange = s.exchange;
+        next.routingKey = s.routingKey;
+        if (!password.empty()) next.password = password;
+
+        nlohmann::json out{{"host", next.host},   {"port", next.port},
+                           {"vhost", next.vhost}, {"user", next.user},
+                           {"password", next.password},
+                           {"exchange", next.exchange},
+                           {"routing_key", next.routingKey}};
+        std::ofstream file(path, std::ios::trunc);
+        if (!file.is_open()) return "cannot write " + path;
+        file << out.dump(2) << "\n";
+        if (!file.good()) return "failed writing " + path;
+
+        config = next;
+        // Drop the connection rather than mutate it: reconnecting with the new
+        // values is the only way the change actually takes effect.
+        reset();
+        lastError.clear();
+        return "";
+    }
+
+    std::string testConnection() {
+        std::lock_guard<std::mutex> lock(mutex);
+        reset();
+        lastError.clear();
+        if (!connect()) {
+            return lastError.empty() ? "connection failed" : lastError;
+        }
+        reset();  // a test must not leave a connection behind
+        return "";
+    }
+
+    bool ok() const { return lastOk; }
+    std::string error() const { return lastError; }
 
 private:
     bool connect() {
@@ -92,15 +160,17 @@ private:
         connection = amqp_new_connection();
         socket = amqp_tcp_socket_new(connection);
         if (!socket) {
-            std::cerr << "RabbitMQ socket creation failed\n";
+            lastError = "socket creation failed";
+            std::cerr << "RabbitMQ " << lastError << "\n";
             reset();
             return false;
         }
 
         const int socketStatus = amqp_socket_open(socket, config.host.c_str(), config.port);
         if (socketStatus != AMQP_STATUS_OK) {
-            std::cerr << "RabbitMQ socket open failed for " << config.host << ':' << config.port
-                      << " (status=" << socketStatus << ")\n";
+            lastError = "cannot reach " + config.host + ":" + std::to_string(config.port) +
+                        " (status " + std::to_string(socketStatus) + ")";
+            std::cerr << "RabbitMQ " << lastError << "\n";
             reset();
             return false;
         }
@@ -109,6 +179,10 @@ private:
                                 AMQP_SASL_METHOD_PLAIN, config.user.c_str(),
                                 config.password.c_str()),
                      "login")) {
+            // The broker refuses a bad password and a missing vhost the same way,
+            // so name both rather than guess which one it was.
+            lastError = "login refused for user '" + config.user + "' on vhost '" + config.vhost +
+                        "' -- wrong password, or the vhost does not exist or is not permitted";
             reset();
             return false;
         }
@@ -190,6 +264,10 @@ private:
         connected = false;
     }
 
+    std::string path;
+    std::mutex mutex;
+    std::string lastError;
+    bool lastOk = true;
     AmqpConfig config;
     amqp_connection_state_t connection = nullptr;
     amqp_socket_t* socket = nullptr;
@@ -203,4 +281,24 @@ AmqpPublisher::~AmqpPublisher() = default;
 
 bool AmqpPublisher::publish(const std::string& body) {
     return impl_->publish(body);
+}
+
+AmqpPublisher::Settings AmqpPublisher::settings() const {
+    return impl_->settings();
+}
+
+std::string AmqpPublisher::applySettings(const Settings& settings, const std::string& password) {
+    return impl_->applySettings(settings, password);
+}
+
+std::string AmqpPublisher::testConnection() {
+    return impl_->testConnection();
+}
+
+bool AmqpPublisher::lastPublishOk() const {
+    return impl_->ok();
+}
+
+std::string AmqpPublisher::lastError() const {
+    return impl_->error();
 }

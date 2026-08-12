@@ -10,6 +10,7 @@
 #include "controllers/CitizenController.h"
 #include "controllers/DashboardController.h"
 #include "controllers/EmployeeController.h"
+#include "controllers/RabbitMqController.h"
 #include "controllers/RestLogController.h"
 #include "controllers/UserListController.h"
 #include "database/Database.h"
@@ -95,6 +96,7 @@ int main(int argc, char** argv) {
     ApiKeyController apiKeyController(server, apiKeyService);
     DashboardController dashboardController(server, db);
     RestLogController restLogController(server, restLogService);
+    RabbitMqController rabbitMqController(server, publisher, db);
     UserListController userListController(server, cardService, auth,
                                           restLogService, apiKeyService);
 

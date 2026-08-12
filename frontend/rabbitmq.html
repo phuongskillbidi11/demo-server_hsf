@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RabbitMQ - Demo Card Registration Server</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="dashboard.html">Demo Card Registration Server</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navMenu">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="dashboard.html">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="employees.html">Employees</a></li>
+                    <li class="nav-item"><a class="nav-link" href="cards.html">Card Mapping</a></li>
+                    <li class="nav-item"><a class="nav-link" href="api-keys.html">API Keys</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="rabbitmq.html">RabbitMQ</a></li>
+                    <li class="nav-item"><a class="nav-link" href="gateway-test.html">Gateway Test</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3>RabbitMQ</h3>
+            <button class="btn btn-outline-secondary" onclick="loadAll()">Refresh</button>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card">
+                    <div class="card-header fw-semibold">Ket noi</div>
+                    <div class="card-body">
+                        <div class="row g-2 mb-3">
+                            <div class="col-8">
+                                <label class="form-label">Host</label>
+                                <input type="text" class="form-control" id="host" placeholder="localhost">
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label">Port</label>
+                                <input type="number" class="form-control" id="port" placeholder="5672">
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label">Virtual host</label>
+                                <input type="text" class="form-control" id="vhost" placeholder="/">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">User</label>
+                                <input type="text" class="form-control" id="user">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control" id="password" placeholder="de trong = giu nguyen">
+                            <small class="text-muted" id="passwordHint"></small>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label">Exchange</label>
+                                <input type="text" class="form-control" id="exchange">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Routing key</label>
+                                <input type="text" class="form-control" id="routingKey">
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-primary" onclick="saveConfig()">Luu</button>
+                            <button class="btn btn-outline-secondary" onclick="testConnection()">Thu ket noi</button>
+                        </div>
+                        <div id="configResult" class="mt-3"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card mb-4">
+                    <div class="card-header fw-semibold">Tinh trang gui</div>
+                    <div class="card-body">
+                        <div class="row text-center g-3" id="statusCards"></div>
+                        <div id="statusError" class="mt-3"></div>
+                        <p class="text-muted small mb-0 mt-3">
+                            So <strong>dang cho</strong> tang dan la dau hieu broker khong voi toi duoc.
+                            The van cap duoc binh thuong &mdash; su kien nam trong SQLite cho den khi gui duoc.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="table-toolbar">
+                    <span class="row-count">20 su kien gan nhat</span>
+                </div>
+                <div class="data-table-wrap">
+                    <table class="table table-hover data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Loai su kien</th>
+                                <th class="cell-center">Da gui</th>
+                                <th>Tao luc</th>
+                                <th>Gui luc</th>
+                            </tr>
+                        </thead>
+                        <tbody id="eventTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", loadAll);
+
+        async function loadAll() {
+            await Promise.all([loadConfig(), loadStatus(), loadEvents()]);
+        }
+
+        async function loadConfig() {
+            const c = await apiRequest("/api/rabbitmq/config");
+            document.getElementById("host").value = c.host;
+            document.getElementById("port").value = c.port;
+            document.getElementById("vhost").value = c.vhost;
+            document.getElementById("user").value = c.user;
+            document.getElementById("exchange").value = c.exchange;
+            document.getElementById("routingKey").value = c.routing_key;
+            document.getElementById("password").value = "";
+            document.getElementById("passwordHint").textContent =
+                c.password_from_environment
+                    ? "Dang lay tu bien moi truong RABBITMQ_PASSWORD - bien nay de len file."
+                    : (c.password_set ? "Da co mat khau. De trong neu khong doi." : "Chua dat mat khau.");
+        }
+
+        async function loadStatus() {
+            const s = await apiRequest("/api/rabbitmq/status");
+            const tile = (label, value, cls) => `
+                <div class="col-4">
+                    <div class="border rounded py-3">
+                        <div class="fs-3 fw-bold ${cls || ""}">${value}</div>
+                        <div class="text-muted small">${label}</div>
+                    </div>
+                </div>`;
+            document.getElementById("statusCards").innerHTML =
+                tile("Tong su kien", s.total_events) +
+                tile("Da gui", s.sent, "text-success") +
+                tile("Dang cho", s.pending, s.pending > 0 ? "text-danger" : "text-muted");
+
+            const box = document.getElementById("statusError");
+            if (s.last_error) {
+                box.innerHTML = `<div class="alert alert-danger mb-0"><strong>Loi gan nhat:</strong> ${escapeHtml(s.last_error)}</div>`;
+            } else if (s.pending > 0) {
+                box.innerHTML = `<div class="alert alert-warning mb-0">Con ${s.pending} su kien cho gui. Cu nhat tu ${escapeHtml(s.oldest_pending)}.</div>`;
+            } else {
+                box.innerHTML = `<div class="alert alert-success mb-0">Khong con gi ton dong.</div>`;
+            }
+        }
+
+        async function loadEvents() {
+            const events = await apiRequest("/api/rabbitmq/events?limit=20");
+            const dash = `<span class="text-muted">-</span>`;
+            document.getElementById("eventTableBody").innerHTML = events.map((e) => `
+                <tr>
+                    <td class="cell-mono">${e.id}</td>
+                    <td class="cell-mono">${escapeHtml(e.event_type)}</td>
+                    <td class="cell-center">${e.sent_at
+                        ? '<span class="card-status-active">OK</span>'
+                        : '<span class="text-danger fw-semibold">cho</span>'}</td>
+                    <td class="cell-mono">${formatDateTime(e.created_at)}</td>
+                    <td class="cell-mono">${e.sent_at ? formatDateTime(e.sent_at) : dash}</td>
+                </tr>
+            `).join("") || `<tr><td colspan="5" class="text-center text-muted py-4">Chua co su kien nao</td></tr>`;
+        }
+
+        function show(kind, message) {
+            document.getElementById("configResult").innerHTML =
+                `<div class="alert alert-${kind} mb-0">${escapeHtml(message)}</div>`;
+        }
+
+        async function saveConfig() {
+            const payload = {
+                host: document.getElementById("host").value.trim(),
+                port: parseInt(document.getElementById("port").value, 10),
+                vhost: document.getElementById("vhost").value.trim(),
+                user: document.getElementById("user").value.trim(),
+                password: document.getElementById("password").value,
+                exchange: document.getElementById("exchange").value.trim(),
+                routing_key: document.getElementById("routingKey").value.trim(),
+            };
+            try {
+                await apiRequest("/api/rabbitmq/config", { method: "PUT", body: payload });
+                show("success", "Da luu. Lan gui tiep theo se dung cau hinh moi.");
+                await loadConfig();
+            } catch (e) {
+                show("danger", e.message);
+            }
+        }
+
+        async function testConnection() {
+            show("secondary", "Dang thu...");
+            try {
+                await apiRequest("/api/rabbitmq/test", { method: "POST" });
+                show("success", "Ket noi va dang nhap thanh cong.");
+            } catch (e) {
+                show("danger", e.message);
+            }
+            await loadStatus();
+        }
+    </script>
+</body>
+</html>
