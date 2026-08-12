@@ -57,20 +57,39 @@
             </div>
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-hover bg-white align-middle">
+        <div class="table-toolbar">
+            <span class="row-count" id="rowCount">&nbsp;</span>
+        </div>
+        <div class="data-table-wrap">
+            <table class="table table-hover data-table">
+                <!-- Widths chosen to total under the content area so the whole row
+                     is visible without scrolling sideways. The wrapper still allows
+                     it on a narrow screen rather than crushing the columns. -->
+                <colgroup>
+                    <col style="width: 6rem">   <!-- Employee ID   -->
+                    <col style="width: 12rem">  <!-- Full Name     -->
+                    <col style="width: 8rem">   <!-- Citizen ID    -->
+                    <col style="width: 4rem">   <!-- Gender        -->
+                    <col style="width: 6.5rem"> <!-- Role          -->
+                    <col style="width: 6.5rem"> <!-- Valid Until   -->
+                    <col style="width: 10rem">  <!-- Department    -->
+                    <col style="width: 9rem">   <!-- Card UID      -->
+                    <col style="width: 3.5rem"> <!-- Card          -->
+                    <col style="width: 9rem">   <!-- Registered    -->
+                    <col style="width: 6rem">   <!-- actions       -->
+                </colgroup>
                 <thead>
                     <tr>
                         <th>Employee ID</th>
                         <th>Full Name</th>
                         <th>Citizen ID</th>
-                        <th>Gender</th>
-                        <th>Role</th>
-                        <th>Valid Until</th>
+                        <th class="cell-center">Gender</th>
+                        <th class="cell-center">Role</th>
+                        <th class="cell-center">Valid Until</th>
                         <th>Department</th>
                         <th>Card UID</th>
-                        <th>Card Status</th>
-                        <th>Registration Time</th>
+                        <th class="cell-center">Card</th>
+                        <th>Registered</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -221,26 +240,32 @@
             });
             const employees = await apiRequest(`/api/employees?${params.toString()}`);
             const tbody = document.getElementById("employeeTableBody");
+            const dash = `<span class="text-muted">-</span>`;
             tbody.innerHTML = employees.map((e) => `
                 <tr>
-                    <td>${escapeHtml(e.employee_code)}</td>
-                    <td>${escapeHtml(e.full_name)}</td>
-                    <td>${escapeHtml(e.citizen_id)}</td>
-                    <td>${e.gender === "female" ? "Nu" : e.gender === "male" ? "Nam" : `<span class="text-muted">-</span>`}</td>
-                    <td>${e.role === "contractor"
+                    <td class="cell-mono">${escapeHtml(e.employee_code)}</td>
+                    <td class="cell-text" title="${escapeHtml(e.full_name)}">${escapeHtml(e.full_name)}</td>
+                    <td class="cell-mono">${escapeHtml(e.citizen_id)}</td>
+                    <td class="cell-center">${e.gender === "female" ? "Nu" : e.gender === "male" ? "Nam" : dash}</td>
+                    <td class="cell-center">${e.role === "contractor"
                             ? `<span class="badge bg-warning text-dark">Nha thau</span>`
                             : `<span class="badge bg-secondary">Nhan vien</span>`}</td>
-                    <td>${escapeHtml(e.expiry_date) || `<span class="text-muted">-</span>`}</td>
-                    <td>${escapeHtml(e.department)}</td>
-                    <td>${escapeHtml(e.card_uid) || "-"}</td>
-                    <td>${e.card_status ? `<span class="card-status-${e.card_status.toLowerCase()}">${e.card_status}</span>` : "-"}</td>
-                    <td>${formatDateTime(e.registration_time)}</td>
-                    <td class="text-end">
-                        <button class="btn btn-sm btn-outline-primary" onclick="openEditModal(${e.id})">Edit</button>
-                        <button class="btn btn-sm btn-outline-danger" onclick="deleteEmployee(${e.id})">Delete</button>
+                    <td class="cell-center cell-mono">${escapeHtml(e.expiry_date) || dash}</td>
+                    <td class="cell-text" title="${escapeHtml(e.department)}">${escapeHtml(e.department) || dash}</td>
+                    <td class="cell-mono">${escapeHtml(e.card_uid) || dash}</td>
+                    <td class="cell-center">${e.card_status ? `<span class="card-status-${e.card_status.toLowerCase()}">${e.card_status === "ACTIVE" ? "OK" : "-"}</span>` : dash}</td>
+                    <td class="cell-mono" title="${escapeHtml(e.registration_time)}">${formatDateTime(e.registration_time) || dash}</td>
+                    <td class="cell-end">
+                        <button class="btn btn-sm btn-outline-primary btn-icon" title="Sua" onclick="openEditModal(${e.id})">&#9998;</button>
+                        <button class="btn btn-sm btn-outline-danger btn-icon" title="Xoa" onclick="deleteEmployee(${e.id})">&#10005;</button>
                     </td>
                 </tr>
-            `).join("") || `<tr><td colspan="11" class="text-center text-muted">No employees found</td></tr>`;
+            `).join("") || `<tr><td colspan="11" class="text-center text-muted py-4">No employees found</td></tr>`;
+
+            const contractors = employees.filter((e) => e.role === "contractor").length;
+            const carded = employees.filter((e) => e.card_status === "ACTIVE").length;
+            document.getElementById("rowCount").textContent =
+                `${employees.length} nguoi  ·  ${contractors} nha thau  ·  ${carded} dang giu the`;
         }
 
         document.getElementById("searchInput").addEventListener("keyup", (e) => {

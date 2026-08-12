@@ -26,6 +26,94 @@ body {
     color: #6c757d;
 }
 
+/* ---------------------------------------------------------------------------
+   Data tables
+   Built to stay readable as rows accumulate, which they will: this table starts
+   at a handful of people and ends up holding everyone in the plant.
+   --------------------------------------------------------------------------- */
+
+.data-table-wrap {
+    max-height: 65vh;          /* the page never grows past one screen */
+    overflow: auto;            /* rows scroll, header stays */
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+    background: #fff;
+}
+
+.data-table {
+    margin-bottom: 0;
+    table-layout: fixed;       /* columns stop resizing as content changes */
+    width: 100%;
+}
+
+/* Sticky header. Without it you lose track of which column you are reading
+   about forty rows in, which is exactly when it matters. */
+.data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f8f9fa;
+    border-bottom: 2px solid #dee2e6;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: #495057;
+    white-space: nowrap;
+    padding: 0.6rem 0.5rem;
+}
+
+.data-table td {
+    padding: 0.55rem 0.5rem;
+    vertical-align: middle;
+    font-size: 0.9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;       /* one row is one line, always */
+}
+
+/* Codes, ID numbers, card UIDs and timestamps: fixed-width digits so the
+   columns line up vertically instead of drifting with the glyph widths. */
+.data-table .cell-mono {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.data-table .cell-center { text-align: center; }
+.data-table .cell-end    { text-align: end; }
+
+/* Long free text -- names, departments -- may wrap rather than be cut off,
+   because a truncated name is useless. */
+.data-table .cell-text {
+    white-space: normal;
+    word-break: break-word;
+}
+
+.data-table tbody tr:hover { background-color: #f1f5f9; }
+
+.table-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.row-count {
+    font-size: 0.85rem;
+    color: #6c757d;
+    white-space: nowrap;
+}
+
+/* Icon buttons: "Edit"/"Delete" spelled out cost about 6rem of a row that has
+   eleven columns to fit. The title attribute keeps them discoverable. */
+.data-table .btn-icon {
+    padding: 0.15rem 0.45rem;
+    line-height: 1.2;
+    font-size: 0.9rem;
+}
+
 #restLogPanel {
     max-height: 420px;
     overflow-y: auto;
