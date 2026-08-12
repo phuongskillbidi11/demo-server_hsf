@@ -78,7 +78,7 @@
                         <th class="cell-center">Valid Until</th>
                         <th>Department</th>
                         <th>Card UID</th>
-                        <th class="cell-center">Card</th>
+                        <th class="cell-center">Card Status</th>
                         <th>Registered</th>
                         <th></th>
                     </tr>
@@ -316,7 +316,7 @@
                     <td class="cell-center cell-mono">${escapeHtml(e.expiry_date) || dash}</td>
                     <td class="cell-text" title="${escapeHtml(e.department)}">${escapeHtml(e.department) || dash}</td>
                     <td class="cell-mono">${escapeHtml(e.card_uid) || dash}</td>
-                    <td class="cell-center">${e.card_status ? `<span class="card-status-${e.card_status.toLowerCase()}">${e.card_status === "ACTIVE" ? "OK" : "-"}</span>` : dash}</td>
+                    <td class="cell-center">${e.card_status ? `<span class="card-status-${e.card_status.toLowerCase()}">${e.card_status}</span>` : dash}</td>
                     <td class="cell-mono" title="${escapeHtml(e.registration_time)}">${formatDateTime(e.registration_time) || dash}</td>
                     <td class="cell-end">
                         <button class="btn btn-sm btn-outline-primary btn-icon" title="Sua" onclick="openEditModal(${e.id})">&#9998;</button>

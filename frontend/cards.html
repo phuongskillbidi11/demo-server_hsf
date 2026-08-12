@@ -26,20 +26,26 @@
         </div>
     </nav>
 
-    <div class="container">
+    <!-- Same shell as employees.html: container-fluid, ruled table, ten rows a
+         page. Two admin lists that behave differently are two things to learn. -->
+    <div class="container-fluid px-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h3>Card Mapping</h3>
-            <button class="btn btn-outline-secondary btn-sm" onclick="loadCards()">Refresh</button>
+            <button class="btn btn-outline-secondary" onclick="loadCards()">Refresh</button>
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-hover bg-white align-middle">
+        <div class="table-toolbar">
+            <span class="row-count" id="rowCount">&nbsp;</span>
+        </div>
+        <div class="data-table-wrap">
+            <table class="table table-hover data-table">
                 <thead>
                     <tr>
-                        <th>Employee</th>
+                        <th>Employee ID</th>
+                        <th>Full Name</th>
                         <th>Citizen ID</th>
                         <th>Card UID</th>
-                        <th>Status</th>
+                        <th class="cell-center">Card Status</th>
                         <th>Machine</th>
                         <th>Registered</th>
                         <th></th>
@@ -47,6 +53,10 @@
                 </thead>
                 <tbody id="cardTableBody"></tbody>
             </table>
+        </div>
+        <div class="pager">
+            <span class="row-count" id="pageInfo">&nbsp;</span>
+            <div class="pager-buttons" id="pagerButtons"></div>
         </div>
     </div>
 
@@ -109,24 +119,63 @@
             loadCards();
         });
 
+        const PAGE_SIZE = 10;
+        let allCards = [];
+        let currentPage = 1;
+
         async function loadCards() {
-            const cards = await apiRequest("/api/cards");
-            const tbody = document.getElementById("cardTableBody");
-            tbody.innerHTML = cards.map((c) => `
+            allCards = await apiRequest("/api/cards");
+            currentPage = 1;
+            renderPage();
+        }
+
+        function goToPage(page) {
+            currentPage = page;
+            renderPage();
+        }
+
+        function renderPage() {
+            const total = allCards.length;
+            const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+            if (currentPage > pageCount) currentPage = pageCount;
+            const start = (currentPage - 1) * PAGE_SIZE;
+            const cards = allCards.slice(start, start + PAGE_SIZE);
+
+            const dash = `<span class="text-muted">-</span>`;
+            document.getElementById("cardTableBody").innerHTML = cards.map((c) => `
                 <tr>
-                    <td>${escapeHtml(c.employee_name)} <span class="text-muted">(${escapeHtml(c.employee_code)})</span></td>
-                    <td>${escapeHtml(c.citizen_id)}</td>
-                    <td>${escapeHtml(c.card_uid)}</td>
-                    <td>${c.active ? '<span class="card-status-active">ACTIVE</span>' : '<span class="card-status-inactive">INACTIVE</span>'}</td>
-                    <td>${escapeHtml(c.machine_id)}</td>
-                    <td>${formatDateTime(c.register_time)}</td>
-                    <td class="text-end">
+                    <td class="cell-mono">${escapeHtml(c.employee_code)}</td>
+                    <td>${escapeHtml(c.employee_name)}</td>
+                    <td class="cell-mono">${escapeHtml(c.citizen_id)}</td>
+                    <td class="cell-mono">${escapeHtml(c.card_uid)}</td>
+                    <td class="cell-center">${c.active
+                            ? '<span class="card-status-active">ACTIVE</span>'
+                            : '<span class="card-status-inactive">INACTIVE</span>'}</td>
+                    <td>${escapeHtml(c.machine_id) || dash}</td>
+                    <td class="cell-mono">${formatDateTime(c.register_time) || dash}</td>
+                    <td class="cell-end">
                         <button class="btn btn-sm btn-outline-secondary" onclick="viewHistory('${c.card_uid}')">History</button>
                         <button class="btn btn-sm btn-outline-warning" onclick="openReplaceModal('${c.card_uid}')">Replace</button>
                         <button class="btn btn-sm btn-outline-danger" onclick="cancelCard('${c.card_uid}')">Cancel</button>
                     </td>
                 </tr>
-            `).join("") || `<tr><td colspan="7" class="text-center text-muted">No cards registered</td></tr>`;
+            `).join("") || `<tr><td colspan="8" class="text-center text-muted py-4">No cards registered</td></tr>`;
+
+            const active = allCards.filter((c) => c.active).length;
+            document.getElementById("rowCount").textContent =
+                `${total} the  ·  ${active} dang hoat dong  ·  ${total - active} da ngung`;
+
+            document.getElementById("pageInfo").textContent = total === 0
+                ? ""
+                : `Dong ${start + 1}-${Math.min(start + PAGE_SIZE, total)} / ${total}   (trang ${currentPage}/${pageCount})`;
+
+            const buttons = [];
+            buttons.push(`<button class="btn btn-sm btn-outline-secondary" ${currentPage === 1 ? "disabled" : ""} onclick="goToPage(${currentPage - 1})">&laquo;</button>`);
+            for (let p = 1; p <= pageCount; p++) {
+                buttons.push(`<button class="btn btn-sm ${p === currentPage ? "btn-primary" : "btn-outline-secondary"}" onclick="goToPage(${p})">${p}</button>`);
+            }
+            buttons.push(`<button class="btn btn-sm btn-outline-secondary" ${currentPage === pageCount ? "disabled" : ""} onclick="goToPage(${currentPage + 1})">&raquo;</button>`);
+            document.getElementById("pagerButtons").innerHTML = pageCount > 1 ? buttons.join("") : "";
         }
 
         function openReplaceModal(cardUid) {
