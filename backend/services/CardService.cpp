@@ -1,10 +1,12 @@
 #include "CardService.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 
 #include "OutboxService.h"
 #include "../database/Transaction.h"
+#include "../models/UserProfile.h"
 #include "../utils/Time.h"
 
 namespace {
@@ -31,6 +33,25 @@ Card mapCardRow(Statement& stmt) {
     c.employee_contract_start = stmt.getText(11);
     c.employee_contract_end = stmt.getText(12);
     return c;
+}
+
+std::string toIsoUtc(std::string timestamp) {
+    std::replace(timestamp.begin(), timestamp.end(), ' ', 'T');
+    timestamp += 'Z';
+    return timestamp;
+}
+
+// The seven-field contract, built from a card row already loaded. Used by cancel
+// and replace, which cannot look the row up again -- one deletes it and the other
+// deactivates it before the event is written.
+UserProfile profileFromCard(const Card& card) {
+    return UserProfile{card.employee_name,
+                       card.card_uid,
+                       card.employee_gender,
+                       card.employee_role,
+                       toIsoUtc(card.register_time),
+                       card.employee_contract_start,
+                       card.employee_contract_end};
 }
 
 CardHistoryEntry mapHistoryRow(Statement& stmt) {
@@ -162,17 +183,29 @@ CardOpResult CardService::registerCard(const std::string& citizenId, const std::
 CardOpResult CardService::cancelCard(const std::string& cardUid, const std::string& reason) {
     std::lock_guard<std::mutex> lock(db_.mutex());
 
-    Statement find(db_.handle(), std::string(kListSelect) + "WHERE c.card_uid = ? AND c.active = 1");
-    find.bind(1, cardUid);
-    if (!find.step()) return {CardOpStatus::CARD_NOT_FOUND, {}};
-    Card card = mapCardRow(find);
+    Card card;
+    {
+        Statement find(db_.handle(),
+                       std::string(kListSelect) + "WHERE c.card_uid = ? AND c.active = 1");
+        find.bind(1, cardUid);
+        if (!find.step()) return {CardOpStatus::CARD_NOT_FOUND, {}};
+        card = mapCardRow(find);
+    }
+
+    Transaction transaction(db_);
 
     logHistory(card.employee_id, cardUid, "CANCEL", reason, card.machine_id);
+
+    // Built from the card already in hand. Re-reading it here would find nothing:
+    // the DELETE below removes the row outright, and a lookup keyed on active = 1
+    // would already miss it.
+    outbox_.enqueueCardCancelled(profileFromCard(card), reason);
 
     Statement del(db_.handle(), "DELETE FROM cards WHERE id = ?");
     del.bind(1, card.id);
     del.step();
 
+    transaction.commit();
     return {CardOpStatus::OK, card};
 }
 
@@ -181,16 +214,24 @@ CardOpResult CardService::replaceCard(const std::string& oldCardUid,
                                        const std::string& machineId) {
     std::lock_guard<std::mutex> lock(db_.mutex());
 
-    Statement find(db_.handle(), std::string(kListSelect) + "WHERE c.card_uid = ? AND c.active = 1");
-    find.bind(1, oldCardUid);
-    if (!find.step()) return {CardOpStatus::CARD_NOT_FOUND, {}};
-    Card oldCard = mapCardRow(find);
+    Card oldCard;
+    {
+        Statement find(db_.handle(),
+                       std::string(kListSelect) + "WHERE c.card_uid = ? AND c.active = 1");
+        find.bind(1, oldCardUid);
+        if (!find.step()) return {CardOpStatus::CARD_NOT_FOUND, {}};
+        oldCard = mapCardRow(find);
+    }
 
     {
         Statement dupCard(db_.handle(), "SELECT id FROM cards WHERE card_uid = ? AND active = 1");
         dupCard.bind(1, newCardUid);
         if (dupCard.step()) return {CardOpStatus::CARD_ALREADY_REGISTERED, {}};
     }
+
+    // Retiring one card and issuing another is one act. Without the transaction a
+    // crash between the two leaves the person with no active card at all.
+    Transaction transaction(db_);
 
     Statement deactivate(db_.handle(), "UPDATE cards SET active = 0 WHERE id = ?");
     deactivate.bind(1, oldCard.id);
@@ -207,11 +248,29 @@ CardOpResult CardService::replaceCard(const std::string& oldCardUid,
     insert.bind(4, machineId);
     insert.step();
 
+    // Same trap as registerCard had: logHistory and the outbox both INSERT, and
+    // each moves lastInsertRowId to its own table. Capture the card's id now.
+    const long long newCardId = db_.lastInsertRowId();
+
     logHistory(oldCard.employee_id, newCardUid, "REPLACE",
                "Replaced from " + oldCardUid, machineId);
 
-    Statement fetch(db_.handle(), std::string(kListSelect) + "WHERE c.id = ?");
-    fetch.bind(1, db_.lastInsertRowId());
-    fetch.step();
-    return {CardOpStatus::OK, mapCardRow(fetch)};
+    UserProfile profile = profileFromCard(oldCard);
+    profile.card_uid = newCardUid;
+    profile.issued_at = toIsoUtc(now);
+    outbox_.enqueueCardReplaced(profile, oldCardUid);
+
+    Card newCard;
+    {
+        Statement fetch(db_.handle(), std::string(kListSelect) + "WHERE c.id = ?");
+        fetch.bind(1, newCardId);
+        if (!fetch.step()) {
+            throw std::runtime_error("replacement card " + std::to_string(newCardId) +
+                                     " vanished between insert and read-back");
+        }
+        newCard = mapCardRow(fetch);
+    }
+
+    transaction.commit();
+    return {CardOpStatus::OK, newCard};
 }

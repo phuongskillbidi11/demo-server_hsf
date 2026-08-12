@@ -80,18 +80,42 @@ void OutboxService::enqueueCardIssued(long long employeeId, const std::string& c
                         profileRow.getText(5),
                         profileRow.getText(6)};
 
-    Statement insert(db_.handle(),
-                     "INSERT INTO outbox (event_type, payload) VALUES ('card.issued', '')");
+    enqueue("card.issued", profile, nlohmann::json::object());
+}
+
+void OutboxService::enqueueCardCancelled(const UserProfile& profile, const std::string& reason) {
+    enqueue("card.cancelled", profile, {{"reason", reason}});
+}
+
+void OutboxService::enqueueCardReplaced(const UserProfile& profile,
+                                        const std::string& oldCardUid) {
+    // card_uid in the payload is the NEW card; the one being retired is named
+    // separately so a consumer can find the record it already holds.
+    enqueue("card.replaced", profile, {{"old_card_uid", oldCardUid}});
+}
+
+void OutboxService::enqueue(const std::string& eventType, const UserProfile& profile,
+                            const nlohmann::json& extra) {
+    // Insert first to get the rowid, then fill the payload in with that id inside
+    // it (D7): the message id and the outbox row are the same number, so a
+    // consumer can spot a republish after a crash.
+    Statement insert(db_.handle(), "INSERT INTO outbox (event_type, payload) VALUES (?, '')");
+    insert.bind(1, eventType);
     insert.step();
     const long long rowId = db_.lastInsertRowId();
+
+    nlohmann::json payload = profile.toJson();
+    for (auto it = extra.begin(); it != extra.end(); ++it) {
+        payload[it.key()] = it.value();
+    }
 
     const nlohmann::json envelope{
         {"id", std::to_string(rowId)},
         {"ts", nowIsoUtcWithMilliseconds()},
         {"v", 1},
         {"src", "demo-server"},
-        {"type", "card.issued"},
-        {"payload", profile.toJson()},
+        {"type", eventType},
+        {"payload", payload},
     };
 
     Statement update(db_.handle(), "UPDATE outbox SET payload = ? WHERE id = ?");
