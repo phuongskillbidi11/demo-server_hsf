@@ -10,6 +10,11 @@ endif()
 
 find_package(Threads REQUIRED)
 
+set(ENABLE_SSL_SUPPORT OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
+add_subdirectory(backend/third_party/rabbitmq-c)
+
 # --- SQLite3 ---
 # On macOS the CommandLineTools/Xcode SDK ships sqlite3.h + a linkable stub
 # for the system libsqlite3.dylib. On Linux, use the system dev package
@@ -48,6 +53,7 @@ endif()
 
 target_link_libraries(demo_card_server PRIVATE
     Threads::Threads
+    rabbitmq::rabbitmq-static
 )
 
 if(SQLITE3_INCLUDE_DIR AND SQLITE3_LIBRARY)
