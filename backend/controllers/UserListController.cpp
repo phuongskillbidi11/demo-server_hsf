@@ -19,8 +19,9 @@ void UserListController::registerRoutes(httplib::Server& server) {
                 std::replace(issuedAt.begin(), issuedAt.end(), ' ', 'T');
                 issuedAt += 'Z';
 
-                UserProfile profile{card.employee_name, card.card_uid, resolved.role, issuedAt,
-                                    resolved.start_date, resolved.expiry_date};
+                UserProfile profile{card.employee_name, card.card_uid, card.employee_gender,
+                                    resolved.role,      issuedAt,      resolved.start_date,
+                                    resolved.expiry_date};
                 arr.push_back(profile.toJson());
             }
 

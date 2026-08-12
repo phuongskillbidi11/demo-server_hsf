@@ -115,6 +115,14 @@
                         <input type="text" class="form-control" id="phone">
                     </div>
                     <div class="mb-2">
+                        <label class="form-label">Gender</label>
+                        <select class="form-select" id="gender">
+                            <option value="">Not recorded</option>
+                            <option value="female">Female</option>
+                            <option value="male">Male</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
                         <label class="form-label">Status</label>
                         <select class="form-select" id="status">
                             <option value="1">Active</option>
@@ -145,6 +153,7 @@
             ["employeeCode", "fullName", "citizenId", "birthday", "department", "position", "phone"]
                 .forEach((id) => (document.getElementById(id).value = ""));
             document.getElementById("employeeCode").disabled = false;
+            document.getElementById("gender").value = "";
             document.getElementById("status").value = "1";
         }
 
@@ -160,6 +169,7 @@
             document.getElementById("department").value = employee.department;
             document.getElementById("position").value = employee.position;
             document.getElementById("phone").value = employee.phone;
+            document.getElementById("gender").value = employee.gender || "";
             document.getElementById("status").value = String(employee.status);
             employeeModal.show();
         }
@@ -174,6 +184,7 @@
                 department: document.getElementById("department").value,
                 position: document.getElementById("position").value,
                 phone: document.getElementById("phone").value,
+                gender: document.getElementById("gender").value,
                 status: parseInt(document.getElementById("status").value, 10),
             };
             try {

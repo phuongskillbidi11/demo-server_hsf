@@ -30,7 +30,7 @@
             "header": [ { "key": "Content-Type", "value": "application/json" } ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"employee_code\": \"PM-NT01\",\n  \"full_name\": \"Tran Van Nha Thau\",\n  \"citizen_id\": \"{{contractorCccd}}\",\n  \"department\": \"Ky thuat\",\n  \"position\": \"Nha thau\",\n  \"phone\": \"0900000001\"\n}"
+              "raw": "{\n  \"employee_code\": \"PM-NT01\",\n  \"full_name\": \"Tran Van Nha Thau\",\n  \"citizen_id\": \"{{contractorCccd}}\",\n  \"department\": \"Ky thuat\",\n  \"position\": \"Nha thau\",\n  \"phone\": \"0900000001\",\n  \"gender\": \"male\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/employees", "host": ["{{baseUrl}}"], "path": ["api", "employees"] }
           },
@@ -43,7 +43,7 @@
             "header": [ { "key": "Content-Type", "value": "application/json" } ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"employee_code\": \"PM-NV01\",\n  \"full_name\": \"Nguyen Van Nhan Vien\",\n  \"citizen_id\": \"{{employeeCccd}}\",\n  \"department\": \"Van hanh\",\n  \"position\": \"Nhan vien\",\n  \"phone\": \"0900000002\"\n}"
+              "raw": "{\n  \"employee_code\": \"PM-NV01\",\n  \"full_name\": \"Nguyen Van Nhan Vien\",\n  \"citizen_id\": \"{{employeeCccd}}\",\n  \"department\": \"Van hanh\",\n  \"position\": \"Nhan vien\",\n  \"phone\": \"0900000002\",\n  \"gender\": \"female\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/employees", "host": ["{{baseUrl}}"], "path": ["api", "employees"] }
           },
@@ -73,7 +73,7 @@
     },
     {
       "name": "01 - User List (the new API)",
-      "description": "GET /api/user_list. Six fields per row: username, card_uid, role, issued_at, start_date, expiry_date.\n\nOnly people WITH AN ACTIVE CARD appear - card_uid is part of the form, so someone without a card has no value for it. Run folder 02 first or this comes back empty.\n\nCheck by eye: the contractor has role=contractor with both dates filled; the employee has role=employee with both dates \"\". Both have issued_at. If an employee ever carries an expiry date, that is a real bug.",
+      "description": "GET /api/user_list. Seven fields per row: username, card_uid, gender, role, issued_at, start_date, expiry_date.\n\nOnly people WITH AN ACTIVE CARD appear - card_uid is part of the form, so someone without a card has no value for it. Run folder 02 first or this comes back empty.\n\nCheck by eye: the contractor has role=contractor with both dates filled; the employee has role=employee with both dates \"\". Both have issued_at. If an employee ever carries an expiry date, that is a real bug.\n\ngender is \"male\", \"female\" or \"\" - the empty case is real, not a placeholder. Every employee created before the column existed has it, and nobody can honestly guess. The locker client has to decide what to do with those rather than being handed a made-up answer.",
       "item": [
         {
           "name": "Valid key (expect 200)",

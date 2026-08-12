@@ -31,6 +31,14 @@ long long Database::lastInsertRowId() {
     return sqlite3_last_insert_rowid(db_);
 }
 
+bool Database::hasColumn(const std::string& table, const std::string& column) {
+    Statement stmt(db_, "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?");
+    stmt.bind(1, table);
+    stmt.bind(2, column);
+    if (!stmt.step()) return false;
+    return stmt.getInt(0) > 0;
+}
+
 void Database::initSchema() {
     exec(R"sql(
         CREATE TABLE IF NOT EXISTS employees (
@@ -42,12 +50,21 @@ void Database::initSchema() {
             department      TEXT,
             position        TEXT,
             phone           TEXT,
+            gender          TEXT NOT NULL DEFAULT '',
             status          INTEGER NOT NULL DEFAULT 1,
             deleted_at      DATETIME,
             created_at      DATETIME NOT NULL DEFAULT (datetime('now')),
             updated_at      DATETIME NOT NULL DEFAULT (datetime('now'))
         );
     )sql");
+
+    // The statement above does nothing on a database that already has the table,
+    // so the column has to be added explicitly for every existing install. Empty
+    // means "not recorded" -- every row that predates this column is in that
+    // state, and there is no honest way to guess which.
+    if (!hasColumn("employees", "gender")) {
+        exec("ALTER TABLE employees ADD COLUMN gender TEXT NOT NULL DEFAULT '';");
+    }
 
     exec("CREATE INDEX IF NOT EXISTS idx_employees_citizen_id ON employees(citizen_id);");
     exec("CREATE INDEX IF NOT EXISTS idx_employees_employee_code ON employees(employee_code);");

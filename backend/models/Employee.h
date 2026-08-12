@@ -12,6 +12,11 @@ struct Employee {
     std::string department;
     std::string position;
     std::string phone;
+    // "male" | "female" | "" (not recorded). ASCII on the wire; "Nam"/"Nu" is
+    // presentation. Empty is a real state, not a placeholder: every row created
+    // before this field existed has it, and the locker client has to decide what
+    // to do about that rather than being handed a guess.
+    std::string gender;
     int status = 1;  // 1 = active, 0 = inactive
     std::string created_at;
     std::string updated_at;
@@ -31,6 +36,7 @@ struct Employee {
             {"department", department},
             {"position", position},
             {"phone", phone},
+            {"gender", gender},
             {"status", status},
             {"card_uid", card_uid},
             {"card_status", card_status},

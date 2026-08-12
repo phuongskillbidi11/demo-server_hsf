@@ -56,7 +56,7 @@ OutboxService::~OutboxService() {
 void OutboxService::enqueueCardIssued(long long employeeId, const std::string& cardUid) {
     // The CardService caller already owns db_.mutex(); locking it again would deadlock.
     Statement profileRow(db_.handle(), R"sql(
-        SELECT e.employee_code, e.full_name, c.register_time
+        SELECT e.employee_code, e.full_name, c.register_time, e.gender
         FROM employees e
         JOIN cards c ON c.employee_id = e.id
         WHERE e.id = ? AND c.card_uid = ? AND c.active = 1
@@ -72,8 +72,12 @@ void OutboxService::enqueueCardIssued(long long employeeId, const std::string& c
 
     const std::string employeeCode = profileRow.getText(0);
     const auto resolved = profileSource_.resolve(employeeCode);
-    UserProfile profile{profileRow.getText(1), cardUid, resolved.role,
-                        toIsoUtc(profileRow.getText(2)), resolved.start_date,
+    UserProfile profile{profileRow.getText(1),
+                        cardUid,
+                        profileRow.getText(3),
+                        resolved.role,
+                        toIsoUtc(profileRow.getText(2)),
+                        resolved.start_date,
                         resolved.expiry_date};
 
     Statement insert(db_.handle(),

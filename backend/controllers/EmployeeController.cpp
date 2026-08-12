@@ -17,6 +17,7 @@ Employee employeeFromJson(const json& body) {
     e.department = body.value("department", "");
     e.position = body.value("position", "");
     e.phone = body.value("phone", "");
+    e.gender = body.value("gender", "");
     e.status = body.value("status", 1);
     return e;
 }

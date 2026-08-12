@@ -24,6 +24,16 @@ public:
     // Runs a statement that returns no rows (INSERT/UPDATE/DELETE/DDL).
     void exec(const std::string& sql);
 
+    // True when the table already carries the column.
+    //
+    // initSchema() creates tables with CREATE TABLE IF NOT EXISTS, which does
+    // nothing at all once the table exists -- adding a column to that statement
+    // changes new databases only and leaves every existing one behind, silently.
+    // Adding a column therefore needs an explicit ALTER, and the ALTER needs
+    // this guard because SQLite errors rather than shrugging when the column is
+    // already there.
+    bool hasColumn(const std::string& table, const std::string& column);
+
     long long lastInsertRowId();
 
     sqlite3* handle() const { return db_; }
