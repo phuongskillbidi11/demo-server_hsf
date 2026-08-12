@@ -1,0 +1,512 @@
+{
+  "info": {
+    "name": "demo-server - All Cases",
+    "description": "Every endpoint the server exposes, grouped by who calls it, plus the RabbitMQ checks that prove a card issue actually left the building. 46 requests in 8 folders.\n\nRun the folders in order the first time: 00 Setup creates the two people the later requests use.\n\nWHICH REQUESTS NEED A KEY\n- Gateway endpoints (citizen verify, card register/cancel/replace) and the new user_list require the API-Key header.\n- Web UI endpoints (employees, api-keys, dashboard, logs, cards list) require nothing at all. That is deliberate per AuthMiddleware.h, and it is also why the server must not be exposed beyond a development machine as it stands.\n\nPORT IS 8091, not 8080 - see config/server.json.\n\nTHE CONFIG THE SERVER ACTUALLY READS IS build-win\\config\\, NOT config\\\nCMake copies config/ next to the binary as a POST_BUILD step, and that step only runs when the executable is relinked. Editing config\\user_profile.json and rebuilding gives 'ninja: no work to do' - nothing is copied and the server keeps the old roles. This cost a debugging cycle here: PM-NT01 kept coming back as role=employee.\n  To change roles at runtime: edit build-win\\config\\user_profile.json, restart the server.\n  Then mirror the change into config\\user_profile.json so the next clean build keeps it.\n\nRE-RUNNING THE COLLECTION\nSecond and later runs give 409 on the Setup requests and on the first card register, because employee_code and an active card_uid are both unique. That is correct behaviour, not a failure. Cancel the cards first (folder 02, 'Cancel card') if you want a clean run.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8091" },
+    { "key": "apiKey", "value": "REDACTED_API_KEY" },
+    { "key": "badKey", "value": "this-key-does-not-exist" },
+    { "key": "contractorCccd", "value": "079209100001" },
+    { "key": "contractorCard", "value": "PM-CARD-NT001" },
+    { "key": "employeeCccd", "value": "079209100002" },
+    { "key": "employeeCard", "value": "PM-CARD-NV001" },
+    { "key": "replacementCard", "value": "PM-CARD-NEW01" },
+    { "key": "employeeId", "value": "1" },
+    { "key": "apiKeyId", "value": "1" },
+    { "key": "mqUrl", "value": "http://localhost:15672" },
+    { "key": "mqAuth", "value": "Basic REDACTED=" }
+  ],
+  "item": [
+    {
+      "name": "00 - Setup",
+      "description": "Creates one contractor and one employee.\n\nPM-NT01 is listed in config/user_profile.json, so folder 01 must show it as role=contractor with start_date 2026-10-01 and expiry_date 2027-03-31. PM-NV01 is NOT listed, so it must show as role=employee with both dates empty. That contrast is the whole point of the pair.\n\nThe codes are PM-* on purpose: NT001 and NT002 already exist in this database from earlier testing with different CCCDs, and employee_code is UNIQUE, so reusing them gives 409 and every later request then 404s on a citizen_id that was never inserted. If you add more contractors, add the code to config/user_profile.json too or it will resolve as an employee.\n\nRe-running these returns 409 once the people exist. That is fine - skip to folder 01.",
+      "item": [
+        {
+          "name": "Create contractor PM-NT01 (expect 201, or 409 if it exists)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employee_code\": \"PM-NT01\",\n  \"full_name\": \"Tran Van Nha Thau\",\n  \"citizen_id\": \"{{contractorCccd}}\",\n  \"department\": \"Ky thuat\",\n  \"position\": \"Nha thau\",\n  \"phone\": \"0900000001\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/employees", "host": ["{{baseUrl}}"], "path": ["api", "employees"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Create employee PM-NV01 (expect 201, or 409 if it exists)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employee_code\": \"PM-NV01\",\n  \"full_name\": \"Nguyen Van Nhan Vien\",\n  \"citizen_id\": \"{{employeeCccd}}\",\n  \"department\": \"Van hanh\",\n  \"position\": \"Nhan vien\",\n  \"phone\": \"0900000002\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/employees", "host": ["{{baseUrl}}"], "path": ["api", "employees"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Missing required fields (expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"full_name\": \"Khong co ma\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/employees", "host": ["{{baseUrl}}"], "path": ["api", "employees"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Malformed JSON (expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{ this is not json" },
+            "url": { "raw": "{{baseUrl}}/api/employees", "host": ["{{baseUrl}}"], "path": ["api", "employees"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - User List (the new API)",
+      "description": "GET /api/user_list. Six fields per row: username, card_uid, role, issued_at, start_date, expiry_date.\n\nOnly people WITH AN ACTIVE CARD appear - card_uid is part of the form, so someone without a card has no value for it. Run folder 02 first or this comes back empty.\n\nCheck by eye: the contractor has role=contractor with both dates filled; the employee has role=employee with both dates \"\". Both have issued_at. If an employee ever carries an expiry date, that is a real bug.",
+      "item": [
+        {
+          "name": "Valid key (expect 200)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "url": { "raw": "{{baseUrl}}/api/user_list", "host": ["{{baseUrl}}"], "path": ["api", "user_list"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid key (expect 401)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "API-Key", "value": "{{badKey}}" } ],
+            "url": { "raw": "{{baseUrl}}/api/user_list", "host": ["{{baseUrl}}"], "path": ["api", "user_list"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Missing key (expect 401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/user_list", "host": ["{{baseUrl}}"], "path": ["api", "user_list"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Card flow (Gateway, API-Key required)",
+      "description": "The machine-facing endpoints. All take form-data, not JSON.\n\nEvery successful register writes an outbox row and publishes to RabbitMQ. Folder 07 is how you see that happened.",
+      "item": [
+        {
+          "name": "Verify citizen - exists, no card yet (expect 200)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "{{contractorCccd}}", "type": "text" },
+              { "key": "machine_id", "value": "MAY-01", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/citizen/verify", "host": ["{{baseUrl}}"], "path": ["api", "citizen", "verify"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify citizen - unknown CCCD (expect 404)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "000000000000", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/citizen/verify", "host": ["{{baseUrl}}"], "path": ["api", "citizen", "verify"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify citizen - invalid key (expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{badKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "{{contractorCccd}}", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/citizen/verify", "host": ["{{baseUrl}}"], "path": ["api", "citizen", "verify"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Register card - contractor (expect 200)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "{{contractorCccd}}", "type": "text" },
+              { "key": "card_uid", "value": "{{contractorCard}}", "type": "text" },
+              { "key": "machine_id", "value": "MAY-01", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/register", "host": ["{{baseUrl}}"], "path": ["api", "card", "register"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Register card - employee (expect 200)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "{{employeeCccd}}", "type": "text" },
+              { "key": "card_uid", "value": "{{employeeCard}}", "type": "text" },
+              { "key": "machine_id", "value": "MAY-01", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/register", "host": ["{{baseUrl}}"], "path": ["api", "card", "register"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Register card - same card twice (expect 409)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "{{employeeCccd}}", "type": "text" },
+              { "key": "card_uid", "value": "{{contractorCard}}", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/register", "host": ["{{baseUrl}}"], "path": ["api", "card", "register"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Register card - employee already has one (expect 409)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "{{contractorCccd}}", "type": "text" },
+              { "key": "card_uid", "value": "PM-CARD-OTHER", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/register", "host": ["{{baseUrl}}"], "path": ["api", "card", "register"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Register card - unknown CCCD (expect 404)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "000000000000", "type": "text" },
+              { "key": "card_uid", "value": "PM-CARD-GHOST", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/register", "host": ["{{baseUrl}}"], "path": ["api", "card", "register"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Register card - missing card_uid (expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "{{contractorCccd}}", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/register", "host": ["{{baseUrl}}"], "path": ["api", "card", "register"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Register card - invalid key (expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{badKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "citizen_id", "value": "{{contractorCccd}}", "type": "text" },
+              { "key": "card_uid", "value": "PM-CARD-NOAUTH", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/register", "host": ["{{baseUrl}}"], "path": ["api", "card", "register"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Replace card (expect 200)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "old_card_uid", "value": "{{employeeCard}}", "type": "text" },
+              { "key": "new_card_uid", "value": "{{replacementCard}}", "type": "text" },
+              { "key": "machine_id", "value": "MAY-01", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/replace", "host": ["{{baseUrl}}"], "path": ["api", "card", "replace"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel card (expect 200)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "card_uid", "value": "{{replacementCard}}", "type": "text" },
+              { "key": "reason", "value": "Nghi viec", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/cancel", "host": ["{{baseUrl}}"], "path": ["api", "card", "cancel"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel card - unknown card (expect 404)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "card_uid", "value": "PM-CARD-NOSUCH", "type": "text" }
+            ] },
+            "url": { "raw": "{{baseUrl}}/api/card/cancel", "host": ["{{baseUrl}}"], "path": ["api", "card", "cancel"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Cards (Web UI, no key)",
+      "item": [
+        {
+          "name": "List cards",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/cards", "host": ["{{baseUrl}}"], "path": ["api", "cards"] } },
+          "response": []
+        },
+        {
+          "name": "Card history",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/cards/{{contractorCard}}/history", "host": ["{{baseUrl}}"], "path": ["api", "cards", "{{contractorCard}}", "history"] } },
+          "response": []
+        },
+        {
+          "name": "Admin cancel a card",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Huy tu trang quan tri\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/cards/{{contractorCard}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "cards", "{{contractorCard}}", "cancel"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin replace a card",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"new_card_uid\": \"PM-CARD-ADMIN1\",\n  \"machine_id\": \"WEB\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/cards/{{employeeCard}}/replace", "host": ["{{baseUrl}}"], "path": ["api", "cards", "{{employeeCard}}", "replace"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Employees (Web UI, no key)",
+      "item": [
+        {
+          "name": "List all",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/employees", "host": ["{{baseUrl}}"], "path": ["api", "employees"] } },
+          "response": []
+        },
+        {
+          "name": "List with search and sort",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/employees?search=Tran&sort_by=full_name&sort_dir=asc&department=&status=", "host": ["{{baseUrl}}"], "path": ["api", "employees"],
+              "query": [
+                { "key": "search", "value": "Tran" },
+                { "key": "sort_by", "value": "full_name" },
+                { "key": "sort_dir", "value": "asc" },
+                { "key": "department", "value": "" },
+                { "key": "status", "value": "" }
+              ] } },
+          "response": []
+        },
+        {
+          "name": "Get by id",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/employees/{{employeeId}}", "host": ["{{baseUrl}}"], "path": ["api", "employees", "{{employeeId}}"] } },
+          "response": []
+        },
+        {
+          "name": "Employee card history",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/employees/{{employeeId}}/history", "host": ["{{baseUrl}}"], "path": ["api", "employees", "{{employeeId}}", "history"] } },
+          "response": []
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PUT",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"employee_code\": \"NT001\",\n  \"full_name\": \"Tran Van Nha Thau (da sua)\",\n  \"citizen_id\": \"{{contractorCccd}}\",\n  \"department\": \"Ky thuat\",\n  \"position\": \"Nha thau\",\n  \"phone\": \"0900000009\",\n  \"status\": 1\n}" },
+            "url": { "raw": "{{baseUrl}}/api/employees/{{employeeId}}", "host": ["{{baseUrl}}"], "path": ["api", "employees", "{{employeeId}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Soft delete",
+          "request": { "method": "DELETE", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/employees/{{employeeId}}", "host": ["{{baseUrl}}"], "path": ["api", "employees", "{{employeeId}}"] } },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - API Keys (Web UI, no key)",
+      "description": "Note what this folder means: anyone who can reach port 8091 can mint themselves a working API-Key here without presenting one. Fine on a development machine, not fine anywhere else.",
+      "item": [
+        {
+          "name": "List",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/api-keys", "host": ["{{baseUrl}}"], "path": ["api", "api-keys"] } },
+          "response": []
+        },
+        {
+          "name": "Get by id",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/api-keys/{{apiKeyId}}", "host": ["{{baseUrl}}"], "path": ["api", "api-keys", "{{apiKeyId}}"] } },
+          "response": []
+        },
+        {
+          "name": "Usage history",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/api-keys/{{apiKeyId}}/usage", "host": ["{{baseUrl}}"], "path": ["api", "api-keys", "{{apiKeyId}}", "usage"] } },
+          "response": []
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\n  \"gateway_name\": \"Postman-Test\",\n  \"description\": \"Tao tu Postman de thu\",\n  \"expired_at\": \"\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/api-keys", "host": ["{{baseUrl}}"], "path": ["api", "api-keys"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Regenerate",
+          "request": { "method": "POST", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/api-keys/{{apiKeyId}}/regenerate", "host": ["{{baseUrl}}"], "path": ["api", "api-keys", "{{apiKeyId}}", "regenerate"] } },
+          "response": []
+        },
+        {
+          "name": "Disable",
+          "request": { "method": "POST", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/api-keys/{{apiKeyId}}/disable", "host": ["{{baseUrl}}"], "path": ["api", "api-keys", "{{apiKeyId}}", "disable"] } },
+          "response": []
+        },
+        {
+          "name": "Enable",
+          "request": { "method": "POST", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/api-keys/{{apiKeyId}}/enable", "host": ["{{baseUrl}}"], "path": ["api", "api-keys", "{{apiKeyId}}", "enable"] } },
+          "response": []
+        },
+        {
+          "name": "Delete",
+          "request": { "method": "DELETE", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/api-keys/{{apiKeyId}}", "host": ["{{baseUrl}}"], "path": ["api", "api-keys", "{{apiKeyId}}"] } },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - Dashboard and Logs",
+      "item": [
+        {
+          "name": "Dashboard stats",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/dashboard/stats", "host": ["{{baseUrl}}"], "path": ["api", "dashboard", "stats"] } },
+          "response": []
+        },
+        {
+          "name": "REST log (last 50)",
+          "request": { "method": "GET", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/logs?limit=50", "host": ["{{baseUrl}}"], "path": ["api", "logs"],
+              "query": [ { "key": "limit", "value": "50" } ] } },
+          "response": []
+        },
+        {
+          "name": "Clear REST log",
+          "request": { "method": "DELETE", "header": [],
+            "url": { "raw": "{{baseUrl}}/api/logs", "host": ["{{baseUrl}}"], "path": ["api", "logs"] } },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 - RabbitMQ - did the event actually leave",
+      "description": "These go to the broker's management API on port 15672, not to demo-server. Basic auth dev/REDACTED is already in the mqAuth variable.\n\nAfter a successful card register, the queue depth normally reads 0 - because qt-mq-lab consumed it immediately. That is success, not failure. To SEE a message sitting in the queue, tick 'Tam dung nhan' in the Qt window before registering, or close the app entirely.\n\nPeek with 'Get messages' below and ackmode reject_requeue_true, which puts the message back. ack_requeue_false DELETES it - do not use that against anything you care about.",
+      "item": [
+        {
+          "name": "Queue depth",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "Authorization", "value": "{{mqAuth}}" } ],
+            "url": { "raw": "{{mqUrl}}/api/queues/%2F/hsf.card.issued", "host": ["{{mqUrl}}"], "path": ["api", "queues", "%2F", "hsf.card.issued"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Peek messages (keeps them)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "{{mqAuth}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"count\": 10,\n  \"ackmode\": \"reject_requeue_true\",\n  \"encoding\": \"auto\",\n  \"truncate\": 50000\n}" },
+            "url": { "raw": "{{mqUrl}}/api/queues/%2F/hsf.card.issued/get", "host": ["{{mqUrl}}"], "path": ["api", "queues", "%2F", "hsf.card.issued", "get"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Exchange and bindings",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "Authorization", "value": "{{mqAuth}}" } ],
+            "url": { "raw": "{{mqUrl}}/api/exchanges/%2F/hsf.card/bindings/source", "host": ["{{mqUrl}}"], "path": ["api", "exchanges", "%2F", "hsf.card", "bindings", "source"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Connections (who is attached)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "Authorization", "value": "{{mqAuth}}" } ],
+            "url": { "raw": "{{mqUrl}}/api/connections", "host": ["{{mqUrl}}"], "path": ["api", "connections"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Publish a MALFORMED message (the qt-mq-lab F4 check)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "{{mqAuth}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"properties\": {},\n  \"routing_key\": \"card.issued\",\n  \"payload\": \"khong phai JSON\",\n  \"payload_encoding\": \"string\"\n}" },
+            "url": { "raw": "{{mqUrl}}/api/exchanges/%2F/hsf.card/publish", "host": ["{{mqUrl}}"], "path": ["api", "exchanges", "%2F", "hsf.card", "publish"] }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
