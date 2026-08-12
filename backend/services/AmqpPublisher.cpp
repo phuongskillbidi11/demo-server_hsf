@@ -7,6 +7,7 @@
 #include <rabbitmq-c/amqp.h>
 #include <rabbitmq-c/tcp_socket.h>
 
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -33,18 +34,29 @@ AmqpConfig loadConfig(const std::string& path) {
     std::ifstream file(path);
     if (!file.is_open()) {
         std::cerr << "Warning: could not open " << path << ", using default RabbitMQ config\n";
-        return config;
+    } else {
+        nlohmann::json json;
+        file >> json;
+        config.host = json.value("host", config.host);
+        config.port = json.value("port", config.port);
+        config.vhost = json.value("vhost", config.vhost);
+        config.user = json.value("user", config.user);
+        config.password = json.value("password", config.password);
+        config.exchange = json.value("exchange", config.exchange);
+        config.routingKey = json.value("routing_key", config.routingKey);
     }
 
-    nlohmann::json json;
-    file >> json;
-    config.host = json.value("host", config.host);
-    config.port = json.value("port", config.port);
-    config.vhost = json.value("vhost", config.vhost);
-    config.user = json.value("user", config.user);
-    config.password = json.value("password", config.password);
-    config.exchange = json.value("exchange", config.exchange);
-    config.routingKey = json.value("routing_key", config.routingKey);
+    // The environment wins over the file, so a real broker password never has to
+    // be written into a tracked config. config/rabbitmq.json holds a local
+    // development credential; the company broker's belongs in the environment,
+    // where it is not committed, not diffed and not in anybody's shell history
+    // by accident.
+    if (const char* fromEnv = std::getenv("RABBITMQ_PASSWORD")) {
+        config.password = fromEnv;
+    }
+    if (const char* fromEnv = std::getenv("RABBITMQ_USER")) {
+        config.user = fromEnv;
+    }
     return config;
 }
 

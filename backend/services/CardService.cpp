@@ -1,6 +1,10 @@
 #include "CardService.h"
 
+#include <stdexcept>
+#include <string>
+
 #include "OutboxService.h"
+#include "../database/Transaction.h"
 #include "../utils/Time.h"
 
 namespace {
@@ -109,6 +113,11 @@ CardOpResult CardService::registerCard(const std::string& citizenId, const std::
         if (dupEmp.step()) return {CardOpStatus::EMPLOYEE_ALREADY_HAS_CARD, {}};
     }
 
+    // The card, its history row and its outbox event are one fact. Without this
+    // they are three autocommits, and a crash between any two leaves an issued
+    // card whose event will never be sent.
+    Transaction transaction(db_);
+
     std::string now = utils::nowTimestamp();
     Statement insert(db_.handle(), R"sql(
         INSERT INTO cards (employee_id, card_uid, active, register_time, machine_id)
@@ -120,13 +129,29 @@ CardOpResult CardService::registerCard(const std::string& citizenId, const std::
     insert.bind(4, machineId);
     insert.step();
 
+    // Capture it now. logHistory and enqueueCardIssued both insert, and each one
+    // moves lastInsertRowId to its own table -- reading it after them returns a
+    // card_history or outbox id and the fetch below then matches no card at all.
+    const long long cardId = db_.lastInsertRowId();
+
     logHistory(employeeId, cardUid, "REGISTER", "", machineId);
     outbox_.enqueueCardIssued(employeeId, cardUid);   // inside the lock taken above, by design
 
-    Statement fetch(db_.handle(), std::string(kListSelect) + "WHERE c.id = ?");
-    fetch.bind(1, db_.lastInsertRowId());
-    fetch.step();
-    return {CardOpStatus::OK, mapCardRow(fetch)};
+    Card card;
+    {
+        // Scoped so the statement is finalised before COMMIT; sqlite refuses to
+        // commit while a statement on the connection still has rows pending.
+        Statement fetch(db_.handle(), std::string(kListSelect) + "WHERE c.id = ?");
+        fetch.bind(1, cardId);
+        if (!fetch.step()) {
+            throw std::runtime_error("card " + std::to_string(cardId) +
+                                     " vanished between insert and read-back");
+        }
+        card = mapCardRow(fetch);
+    }
+
+    transaction.commit();
+    return {CardOpStatus::OK, card};
 }
 
 CardOpResult CardService::cancelCard(const std::string& cardUid, const std::string& reason) {
