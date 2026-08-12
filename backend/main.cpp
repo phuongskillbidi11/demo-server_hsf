@@ -16,6 +16,7 @@
 #include "services/CardService.h"
 #include "services/EmployeeService.h"
 #include "services/RestLogService.h"
+#include "services/UserProfileSource.h"
 
 using json = nlohmann::json;
 
@@ -65,6 +66,8 @@ int main(int argc, char** argv) {
     db.initSchema();
 
     EmployeeService employeeService(db);
+    try {
+    UserProfileSource profileSource("config/user_profile.json");
     CardService cardService(db);
     ApiKeyService apiKeyService(db);
     RestLogService restLogService(db);
@@ -113,4 +116,8 @@ int main(int argc, char** argv) {
     }
 
     return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "Invalid config/user_profile.json: " << e.what() << "\n";
+        return 1;
+    }
 }
