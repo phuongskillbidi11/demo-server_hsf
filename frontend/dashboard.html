@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard - Demo Card Registration Server</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="dashboard.html">Demo Card Registration Server</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navMenu">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link active" href="dashboard.html">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="employees.html">Employees</a></li>
+                    <li class="nav-item"><a class="nav-link" href="cards.html">Card Mapping</a></li>
+                    <li class="nav-item"><a class="nav-link" href="api-keys.html">API Keys</a></li>
+                    <li class="nav-item"><a class="nav-link" href="gateway-test.html">Gateway Test</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h3 class="mb-4">Dashboard</h3>
+        <div class="row g-3">
+            <div class="col-md-3">
+                <div class="card stat-card p-3">
+                    <div class="text-muted small">Total Employees</div>
+                    <div class="stat-value" id="statEmployees">-</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card p-3">
+                    <div class="text-muted small">Total Registered Cards</div>
+                    <div class="stat-value" id="statCards">-</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card p-3">
+                    <div class="text-muted small">Online Gateways</div>
+                    <div class="stat-value" id="statGateways">-</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card p-3">
+                    <div class="text-muted small">Today's Registrations</div>
+                    <div class="stat-value" id="statToday">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <button class="btn btn-outline-secondary btn-sm" id="refreshBtn">Refresh</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        async function loadStats() {
+            try {
+                const stats = await apiRequest("/api/dashboard/stats");
+                document.getElementById("statEmployees").textContent = stats.total_employees;
+                document.getElementById("statCards").textContent = stats.total_cards;
+                document.getElementById("statGateways").textContent = stats.online_gateways;
+                document.getElementById("statToday").textContent = stats.today_registrations;
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        document.getElementById("refreshBtn").addEventListener("click", loadStats);
+        loadStats();
+        setInterval(loadStats, 10000);
+    </script>
+</body>
+</html>

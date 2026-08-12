@@ -1,0 +1,24 @@
+# Build outputs
+build/
+build-win/
+out/
+
+# Visual Studio local state. CMakeSettings.json is auto-generated and describes
+# one machine's idea of a configuration; build.bat is the real build.
+.vs/
+CMakeSettings.json
+
+# Agent tooling — local to one machine, never shared.
+.claude/
+
+# The database holds real card data and the API key the server seeds on first
+# run. Committing it publishes both. The schema lives in Database::initSchema()
+# and is recreated on start, so nothing here needs to be in version control.
+database/*.sqlite
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Throwaway probe programs. Deleted by their own task once they have proven
+# what they were written to prove.
+spike/

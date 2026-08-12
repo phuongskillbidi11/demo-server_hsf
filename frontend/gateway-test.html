@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gateway Test - Demo Card Registration Server</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="dashboard.html">Demo Card Registration Server</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navMenu">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="dashboard.html">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="employees.html">Employees</a></li>
+                    <li class="nav-item"><a class="nav-link" href="cards.html">Card Mapping</a></li>
+                    <li class="nav-item"><a class="nav-link" href="api-keys.html">API Keys</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="gateway-test.html">Gateway Test</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h3 class="mb-3">Gateway Test</h3>
+
+        <div class="card mb-4 p-3">
+            <label class="form-label">API-Key (sent as the <code>API-Key</code> header on every test call below)</label>
+            <input type="text" class="form-control" id="apiKeyInput" placeholder="Paste a key from the API Keys page">
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card p-3 h-100">
+                    <h5>Verify Citizen</h5>
+                    <div class="mb-2">
+                        <label class="form-label">Citizen ID</label>
+                        <input type="text" class="form-control" id="verifyCitizenId" placeholder="012345678901">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Machine ID</label>
+                        <input type="text" class="form-control" id="verifyMachineId" value="GW001">
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="runVerify()">Verify</button>
+                    <pre class="json-view mt-2" id="verifyResult">-</pre>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card p-3 h-100">
+                    <h5>Register Card</h5>
+                    <div class="mb-2">
+                        <label class="form-label">Citizen ID</label>
+                        <input type="text" class="form-control" id="registerCitizenId" placeholder="012345678901">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Card UID</label>
+                        <input type="text" class="form-control" id="registerCardUid" placeholder="04AABBCCDDEE">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Machine ID</label>
+                        <input type="text" class="form-control" id="registerMachineId" value="GW001">
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="runRegister()">Register</button>
+                    <pre class="json-view mt-2" id="registerResult">-</pre>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card p-3 h-100">
+                    <h5>Cancel Card</h5>
+                    <div class="mb-2">
+                        <label class="form-label">Card UID</label>
+                        <input type="text" class="form-control" id="cancelCardUid" placeholder="04AABBCCDDEE">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Reason</label>
+                        <input type="text" class="form-control" id="cancelReason" value="Timeout">
+                    </div>
+                    <button class="btn btn-danger btn-sm" onclick="runCancel()">Cancel</button>
+                    <pre class="json-view mt-2" id="cancelResult">-</pre>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card p-3 h-100">
+                    <h5>Replace Card</h5>
+                    <div class="mb-2">
+                        <label class="form-label">Old Card UID</label>
+                        <input type="text" class="form-control" id="replaceOldUid" placeholder="04AABBCCDDEE">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">New Card UID</label>
+                        <input type="text" class="form-control" id="replaceNewUid" placeholder="04FFEEDDCCBB">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Machine ID</label>
+                        <input type="text" class="form-control" id="replaceMachineId" value="GW001">
+                    </div>
+                    <button class="btn btn-warning btn-sm" onclick="runReplace()">Replace</button>
+                    <pre class="json-view mt-2" id="replaceResult">-</pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-4 p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="mb-0">REST Log</h5>
+                <div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="checkbox" id="autoRefreshToggle" checked>
+                        <label class="form-check-label" for="autoRefreshToggle">Auto Refresh</label>
+                    </div>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="loadLog()">Refresh</button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="downloadLog()">Download Log</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="clearLog()">Clear Log</button>
+                </div>
+            </div>
+            <div id="restLogPanel"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        const apiKeyInput = document.getElementById("apiKeyInput");
+        apiKeyInput.value = localStorage.getItem("gatewayTestApiKey") || "";
+        apiKeyInput.addEventListener("change", () => {
+            localStorage.setItem("gatewayTestApiKey", apiKeyInput.value);
+        });
+
+        async function sendTestRequest(url, fields, resultElementId) {
+            const form = new FormData();
+            Object.entries(fields).forEach(([k, v]) => form.append(k, v));
+
+            const resultEl = document.getElementById(resultElementId);
+            try {
+                const res = await fetch(url, {
+                    method: "POST",
+                    headers: { "API-Key": apiKeyInput.value },
+                    body: form,
+                });
+                const body = await res.json().catch(() => ({}));
+                resultEl.textContent = `HTTP ${res.status}\n${JSON.stringify(body, null, 2)}`;
+            } catch (e) {
+                resultEl.textContent = `Request failed: ${e.message}`;
+            }
+            loadLog();
+        }
+
+        function runVerify() {
+            sendTestRequest("/api/citizen/verify", {
+                citizen_id: document.getElementById("verifyCitizenId").value,
+                machine_id: document.getElementById("verifyMachineId").value,
+            }, "verifyResult");
+        }
+
+        function runRegister() {
+            sendTestRequest("/api/card/register", {
+                citizen_id: document.getElementById("registerCitizenId").value,
+                card_uid: document.getElementById("registerCardUid").value,
+                machine_id: document.getElementById("registerMachineId").value,
+            }, "registerResult");
+        }
+
+        function runCancel() {
+            sendTestRequest("/api/card/cancel", {
+                card_uid: document.getElementById("cancelCardUid").value,
+                reason: document.getElementById("cancelReason").value,
+            }, "cancelResult");
+        }
+
+        function runReplace() {
+            sendTestRequest("/api/card/replace", {
+                old_card_uid: document.getElementById("replaceOldUid").value,
+                new_card_uid: document.getElementById("replaceNewUid").value,
+                machine_id: document.getElementById("replaceMachineId").value,
+            }, "replaceResult");
+        }
+
+        let lastLog = [];
+
+        async function loadLog() {
+            try {
+                lastLog = await apiRequest("/api/logs?limit=200");
+            } catch (e) {
+                return;
+            }
+            const panel = document.getElementById("restLogPanel");
+            panel.innerHTML = lastLog.map((entry) => `
+                <div class="log-entry">
+                    <span class="${entry.status_code < 400 ? "log-status-ok" : "log-status-error"}">
+                        ${entry.timestamp} &nbsp; ${entry.method} ${entry.path} &nbsp; Status ${entry.status_code}
+                    </span>
+                    <div>Request: ${escapeHtml(entry.request_body || "(empty)")}</div>
+                    <div>Response: ${escapeHtml(entry.response_body || "(empty)")}</div>
+                </div>
+            `).join("") || `<div class="text-muted">No requests logged yet</div>`;
+        }
+
+        async function clearLog() {
+            await apiRequest("/api/logs", { method: "DELETE" });
+            loadLog();
+        }
+
+        function downloadLog() {
+            const blob = new Blob([JSON.stringify(lastLog, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "rest_log.json";
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+
+        document.addEventListener("DOMContentLoaded", loadLog);
+        setInterval(() => {
+            if (document.getElementById("autoRefreshToggle").checked) loadLog();
+        }, 5000);
+    </script>
+</body>
+</html>
