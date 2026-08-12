@@ -91,7 +91,7 @@ int main(int argc, char** argv) {
 
     server.set_mount_point("/", "./frontend");
 
-    EmployeeController employeeController(server, employeeService, cardService);
+    EmployeeController employeeController(server, employeeService, cardService, profileSource);
     CitizenController citizenController(server, employeeService, auth, restLogService, apiKeyService);
     CardController cardController(server, cardService, auth, restLogService, apiKeyService);
     ApiKeyController apiKeyController(server, apiKeyService);

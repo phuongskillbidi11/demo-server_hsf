@@ -24,6 +24,19 @@ Employee employeeFromJson(const json& body) {
 
 }  // namespace
 
+json EmployeeController::withRole(const Employee& employee) const {
+    // Role, start_date and expiry_date are not stored on the employee -- they come
+    // from config, keyed by employee_code (spec.md D3). Merged in here so the admin
+    // UI can show who is a contractor; the Employee model stays an honest picture
+    // of the table.
+    json body = employee.toJson();
+    const auto resolved = profileSource_.resolve(employee.employee_code);
+    body["role"] = resolved.role;
+    body["start_date"] = resolved.start_date;
+    body["expiry_date"] = resolved.expiry_date;
+    return body;
+}
+
 void EmployeeController::registerRoutes(httplib::Server& server) {
     server.Get("/api/employees", [this](const httplib::Request& req, httplib::Response& res) {
         EmployeeListOptions opts;
@@ -35,7 +48,7 @@ void EmployeeController::registerRoutes(httplib::Server& server) {
 
         auto employees = employeeService_.list(opts);
         json arr = json::array();
-        for (auto& e : employees) arr.push_back(e.toJson());
+        for (auto& e : employees) arr.push_back(withRole(e));
         JsonResponse::ok(res, arr);
     });
 
@@ -46,7 +59,7 @@ void EmployeeController::registerRoutes(httplib::Server& server) {
             JsonResponse::error(res, 404, "Employee not found");
             return;
         }
-        JsonResponse::ok(res, employee->toJson());
+        JsonResponse::ok(res, withRole(*employee));
     });
 
     server.Get(R"(/api/employees/(\d+)/history)",
