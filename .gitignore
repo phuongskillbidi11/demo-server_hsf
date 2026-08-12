@@ -19,6 +19,12 @@ database/*.sqlite
 *.sqlite-shm
 *.sqlite-wal
 
+# Holds the broker password. config/rabbitmq.example.json is the tracked shape;
+# copy it here and fill in the password, or set RABBITMQ_USER and
+# RABBITMQ_PASSWORD in the environment, which override the file either way.
+# The RabbitMQ admin page writes this file, so it changes at runtime too.
+config/rabbitmq.json
+
 # Throwaway probe programs. Deleted by their own task once they have proven
 # what they were written to prove.
 spike/

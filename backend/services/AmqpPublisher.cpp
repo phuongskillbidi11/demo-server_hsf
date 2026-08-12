@@ -25,7 +25,7 @@ struct AmqpConfig {
     int port = 5672;
     std::string vhost = "/";
     std::string user = "dev";
-    std::string password = "REDACTED";
+    std::string password;  // never a default: a baked-in one ends up committed
     std::string exchange = "hsf.card";
     std::string routingKey = "card.issued";
 };
@@ -34,7 +34,13 @@ AmqpConfig loadConfig(const std::string& path) {
     AmqpConfig config;
     std::ifstream file(path);
     if (!file.is_open()) {
-        std::cerr << "Warning: could not open " << path << ", using default RabbitMQ config\n";
+        // Expected on a fresh clone: the file is deliberately untracked because
+        // it carries a password. Say what to do rather than start with defaults
+        // that cannot log in and fail later with a confusing "login refused".
+        std::cerr << "Warning: could not open " << path << "\n"
+                  << "         copy config/rabbitmq.example.json to " << path
+                  << " and fill in the password,\n"
+                  << "         or set RABBITMQ_USER and RABBITMQ_PASSWORD in the environment.\n";
     } else {
         nlohmann::json json;
         file >> json;
@@ -47,16 +53,23 @@ AmqpConfig loadConfig(const std::string& path) {
         config.routingKey = json.value("routing_key", config.routingKey);
     }
 
-    // The environment wins over the file, so a real broker password never has to
-    // be written into a tracked config. config/rabbitmq.json holds a local
-    // development credential; the company broker's belongs in the environment,
-    // where it is not committed, not diffed and not in anybody's shell history
-    // by accident.
+    // The environment wins over the file. config/rabbitmq.json is untracked (see
+    // .gitignore) and holds the local development credential; the company
+    // broker's belongs in the environment, where it is not committed, not diffed
+    // and not in anybody's shell history by accident.
     if (const char* fromEnv = std::getenv("RABBITMQ_PASSWORD")) {
         config.password = fromEnv;
     }
     if (const char* fromEnv = std::getenv("RABBITMQ_USER")) {
         config.user = fromEnv;
+    }
+
+    // An empty password reaches the broker as a login refusal, which reads like
+    // a wrong password rather than a missing one. Name the real cause here.
+    if (config.password.empty()) {
+        std::cerr << "Warning: no RabbitMQ password configured. Publishing will fail with\n"
+                  << "         'login refused' until one is set in " << path
+                  << " or RABBITMQ_PASSWORD.\n";
     }
     return config;
 }

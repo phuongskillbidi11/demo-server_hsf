@@ -16,7 +16,7 @@
     { "key": "employeeId", "value": "1" },
     { "key": "apiKeyId", "value": "1" },
     { "key": "mqUrl", "value": "http://localhost:15672" },
-    { "key": "mqAuth", "value": "Basic REDACTED=" }
+    { "key": "mqAuth", "value": "" }
   ],
   "item": [
     {
@@ -451,7 +451,7 @@
     },
     {
       "name": "07 - RabbitMQ - did the event actually leave",
-      "description": "These go to the broker's management API on port 15672, not to demo-server. Basic auth dev/REDACTED is already in the mqAuth variable.\n\nAfter a successful card register, the queue depth normally reads 0 - because qt-mq-lab consumed it immediately. That is success, not failure. To SEE a message sitting in the queue, tick 'Tam dung nhan' in the Qt window before registering, or close the app entirely.\n\nPeek with 'Get messages' below and ackmode reject_requeue_true, which puts the message back. ack_requeue_false DELETES it - do not use that against anything you care about.",
+      "description": "These go to the broker's management API on port 15672, not to demo-server. Set the mqAuth collection variable yourself before running them - it ships empty on purpose, because a credential committed to this file is a credential leaked. The value is the word Basic, a space, then base64 of user:password. Anything else here answers 401.\n\nAfter a successful card register, the queue depth normally reads 0 - because qt-mq-lab consumed it immediately. That is success, not failure. To SEE a message sitting in the queue, tick 'Tam dung nhan' in the Qt window before registering, or close the app entirely.\n\nPeek with 'Get messages' below and ackmode reject_requeue_true, which puts the message back. ack_requeue_false DELETES it - do not use that against anything you care about.",
       "item": [
         {
           "name": "Queue depth",

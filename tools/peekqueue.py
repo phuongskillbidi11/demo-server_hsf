@@ -7,17 +7,26 @@
 
 import base64
 import json
+import os
 import sys
 import urllib.request
 
 MQ = "http://localhost:15672/api/queues/%2F/hsf.card.issued/get"
-AUTH = base64.b64encode(b"dev:REDACTED").decode()
+
+# From the environment, never a literal: a credential written here is a
+# credential committed. Set RABBITMQ_USER / RABBITMQ_PASSWORD before running.
+USER = os.environ.get("RABBITMQ_USER", "dev")
+PASSWORD = os.environ.get("RABBITMQ_PASSWORD", "")
+AUTH = base64.b64encode(f"{USER}:{PASSWORD}".encode()).decode()
 
 VN = {"male": "Nam", "female": "Nu", "": "-"}
 
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
+    if not PASSWORD:
+        print("RABBITMQ_PASSWORD is not set. The management API will answer 401.")
+        return 1
     count = int(sys.argv[1]) if len(sys.argv) > 1 else 20
     payload = json.dumps(
         {"count": count, "ackmode": "reject_requeue_true", "encoding": "auto", "truncate": 50000}

@@ -55,10 +55,17 @@ REM ---------- 3. the management page has to be reachable from Windows ---------
 REM WSL2 forwards localhost per port and sometimes misses one. When that happens
 REM the broker is fine and only the browser cannot reach it, which looks like a
 REM broker failure and is not. `wsl --shutdown` then re-running this fixes it.
+REM
+REM No credential on this probe. The question is only whether the port answers
+REM from Windows, and an unauthenticated request answers that just as well: 401
+REM proves the management API is listening. Passing -u would mean baking a
+REM password into a tracked file for no extra information.
 set "MGMT_CODE="
-for /f %%c in ('curl.exe -s -o NUL -w "%%{http_code}" -u dev:REDACTED http://localhost:15672/api/overview 2^>nul') do set "MGMT_CODE=%%c"
+for /f %%c in ('curl.exe -s -o NUL -w "%%{http_code}" http://localhost:15672/api/overview 2^>nul') do set "MGMT_CODE=%%c"
 
 if "%MGMT_CODE%"=="200" (
+    echo [3/4] Management UI    OK
+) else if "%MGMT_CODE%"=="401" (
     echo [3/4] Management UI    OK
 ) else (
     echo [3/4] Management UI    UNREACHABLE from Windows ^(HTTP %MGMT_CODE%^)
@@ -93,7 +100,7 @@ echo ================================================================
 echo  Web UI          http://localhost:8091/dashboard.html
 echo  Employees       http://localhost:8091/employees.html
 echo  API keys        http://localhost:8091/api-keys.html
-echo  RabbitMQ admin  http://localhost:15672      ^(dev / REDACTED^)
+echo  RabbitMQ admin  http://localhost:15672      ^(user from config\rabbitmq.json^)
 echo.
 echo  Queue           hsf.card.issued
 echo  Exchange        hsf.card        routing key  card.issued
