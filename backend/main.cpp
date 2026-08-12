@@ -1,3 +1,4 @@
+#include <csignal>
 #include <fstream>
 #include <httplib.h>
 #include <iostream>
@@ -24,6 +25,12 @@
 using json = nlohmann::json;
 
 namespace {
+
+httplib::Server* runningServer = nullptr;
+
+void stopServerOnSignal(int) {
+    if (runningServer) runningServer->stop();
+}
 
 struct ServerConfig {
     std::string host = "0.0.0.0";
@@ -117,7 +124,14 @@ int main(int argc, char** argv) {
                << "\n";
     std::cout << "Database: " << config.databasePath << "\n";
 
-    if (!server.listen(config.host, config.port)) {
+    runningServer = &server;
+    std::signal(SIGINT, stopServerOnSignal);
+    outbox.start();
+    const bool listened = server.listen(config.host, config.port);
+    outbox.stop();
+    runningServer = nullptr;
+
+    if (!listened) {
         std::cerr << "Failed to start server on " << config.host << ":" << config.port << "\n";
         return 1;
     }
