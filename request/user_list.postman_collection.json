@@ -1,0 +1,40 @@
+{
+  "info": {
+    "name": "demo-server - User List API",
+    "description": "GET /api/user_list. Requires an API-Key header. See .plans spec.md section 3 for the contract.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8091" },
+    { "key": "apiKey",  "value": "REDACTED_API_KEY" }
+  ],
+  "item": [
+    {
+      "name": "User List - Valid Key (expect 200)",
+      "request": {
+        "method": "GET",
+        "header": [ { "key": "API-Key", "value": "{{apiKey}}" } ],
+        "url": { "raw": "{{baseUrl}}/api/user_list", "host": ["{{baseUrl}}"], "path": ["api", "user_list"] }
+      },
+      "response": []
+    },
+    {
+      "name": "User List - Invalid Key (expect 401)",
+      "request": {
+        "method": "GET",
+        "header": [ { "key": "API-Key", "value": "this-key-does-not-exist" } ],
+        "url": { "raw": "{{baseUrl}}/api/user_list", "host": ["{{baseUrl}}"], "path": ["api", "user_list"] }
+      },
+      "response": []
+    },
+    {
+      "name": "User List - Missing Key (expect 401)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/user_list", "host": ["{{baseUrl}}"], "path": ["api", "user_list"] }
+      },
+      "response": []
+    }
+  ]
+}
