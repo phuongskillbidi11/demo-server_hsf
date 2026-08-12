@@ -28,7 +28,8 @@ std::string sanitizeSortDir(const std::string& dir) {
 const char* kSelectColumns =
     "e.id, e.employee_code, e.full_name, e.citizen_id, e.birthday, e.department, "
     "e.position, e.phone, e.status, e.created_at, e.updated_at, "
-    "c.card_uid, c.active, c.register_time, e.gender";
+    "c.card_uid, c.active, c.register_time, e.gender, "
+    "e.role, e.contract_start, e.contract_end";
 
 const char* kJoin = "LEFT JOIN cards c ON c.employee_id = e.id AND c.active = 1";
 
@@ -55,6 +56,9 @@ Employee EmployeeService::mapRow(Statement& stmt) {
     // Appended at 14 rather than inserted next to the other employee columns, so
     // the card indices 11-13 above keep their meaning.
     e.gender = stmt.getText(14);
+    e.role = stmt.getText(15);
+    e.contract_start = stmt.getText(16);
+    e.contract_end = stmt.getText(17);
     return e;
 }
 
@@ -142,8 +146,9 @@ Employee EmployeeService::create(const Employee& input) {
     std::string now = utils::nowTimestamp();
     Statement stmt(db_.handle(), R"sql(
         INSERT INTO employees (employee_code, full_name, citizen_id, birthday, department,
-                                position, phone, gender, status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                position, phone, gender, role, contract_start, contract_end,
+                                status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     )sql");
     stmt.bind(1, input.employee_code);
     stmt.bind(2, input.full_name);
@@ -153,9 +158,12 @@ Employee EmployeeService::create(const Employee& input) {
     stmt.bind(6, input.position);
     stmt.bind(7, input.phone);
     stmt.bind(8, input.gender);
-    stmt.bind(9, input.status);
-    stmt.bind(10, now);
-    stmt.bind(11, now);
+    stmt.bind(9, input.role);
+    stmt.bind(10, input.contract_start);
+    stmt.bind(11, input.contract_end);
+    stmt.bind(12, input.status);
+    stmt.bind(13, now);
+    stmt.bind(14, now);
     stmt.step();
 
     Employee created = input;
@@ -172,7 +180,8 @@ bool EmployeeService::update(long long id, const Employee& input) {
     Statement stmt(db_.handle(), R"sql(
         UPDATE employees
         SET full_name = ?, citizen_id = ?, birthday = ?, department = ?,
-            position = ?, phone = ?, gender = ?, status = ?, updated_at = ?
+            position = ?, phone = ?, gender = ?, role = ?, contract_start = ?,
+            contract_end = ?, status = ?, updated_at = ?
         WHERE id = ? AND deleted_at IS NULL
     )sql");
     stmt.bind(1, input.full_name);
@@ -182,9 +191,12 @@ bool EmployeeService::update(long long id, const Employee& input) {
     stmt.bind(5, input.position);
     stmt.bind(6, input.phone);
     stmt.bind(7, input.gender);
-    stmt.bind(8, input.status);
-    stmt.bind(9, now);
-    stmt.bind(10, id);
+    stmt.bind(8, input.role);
+    stmt.bind(9, input.contract_start);
+    stmt.bind(10, input.contract_end);
+    stmt.bind(11, input.status);
+    stmt.bind(12, now);
+    stmt.bind(13, id);
     stmt.step();
 
     return sqlite3_changes(db_.handle()) > 0;

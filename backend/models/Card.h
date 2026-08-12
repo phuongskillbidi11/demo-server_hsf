@@ -16,6 +16,9 @@ struct Card {
     std::string employee_name;
     std::string citizen_id;
     std::string employee_gender;
+    std::string employee_role;
+    std::string employee_contract_start;
+    std::string employee_contract_end;
 
     nlohmann::json toJson() const {
         return nlohmann::json{

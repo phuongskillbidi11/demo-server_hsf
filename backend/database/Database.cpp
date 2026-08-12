@@ -51,6 +51,9 @@ void Database::initSchema() {
             position        TEXT,
             phone           TEXT,
             gender          TEXT NOT NULL DEFAULT '',
+            role            TEXT NOT NULL DEFAULT 'employee',
+            contract_start  TEXT NOT NULL DEFAULT '',
+            contract_end    TEXT NOT NULL DEFAULT '',
             status          INTEGER NOT NULL DEFAULT 1,
             deleted_at      DATETIME,
             created_at      DATETIME NOT NULL DEFAULT (datetime('now')),
@@ -64,6 +67,22 @@ void Database::initSchema() {
     // state, and there is no honest way to guess which.
     if (!hasColumn("employees", "gender")) {
         exec("ALTER TABLE employees ADD COLUMN gender TEXT NOT NULL DEFAULT '';");
+    }
+
+    // Role and the contract window moved out of config/user_profile.json and onto
+    // the row, 2026-08-12. They are typed by a person, exactly like gender, and
+    // keeping two hand-entered facts about the same employee in two different
+    // places is how they end up disagreeing. 'employee' is the safe default: it
+    // grants nothing and expires never, so a row that predates this column cannot
+    // silently become a contractor.
+    if (!hasColumn("employees", "role")) {
+        exec("ALTER TABLE employees ADD COLUMN role TEXT NOT NULL DEFAULT 'employee';");
+    }
+    if (!hasColumn("employees", "contract_start")) {
+        exec("ALTER TABLE employees ADD COLUMN contract_start TEXT NOT NULL DEFAULT '';");
+    }
+    if (!hasColumn("employees", "contract_end")) {
+        exec("ALTER TABLE employees ADD COLUMN contract_end TEXT NOT NULL DEFAULT '';");
     }
 
     exec("CREATE INDEX IF NOT EXISTS idx_employees_citizen_id ON employees(citizen_id);");

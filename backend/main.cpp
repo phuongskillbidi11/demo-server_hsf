@@ -20,7 +20,6 @@
 #include "services/EmployeeService.h"
 #include "services/OutboxService.h"
 #include "services/RestLogService.h"
-#include "services/UserProfileSource.h"
 
 using json = nlohmann::json;
 
@@ -77,9 +76,8 @@ int main(int argc, char** argv) {
 
     EmployeeService employeeService(db);
     try {
-    UserProfileSource profileSource("config/user_profile.json");
     AmqpPublisher publisher("config/rabbitmq.json");
-    OutboxService outbox(db, profileSource, publisher);
+    OutboxService outbox(db, publisher);
     CardService cardService(db, outbox);
     ApiKeyService apiKeyService(db);
     RestLogService restLogService(db);
@@ -91,13 +89,13 @@ int main(int argc, char** argv) {
 
     server.set_mount_point("/", "./frontend");
 
-    EmployeeController employeeController(server, employeeService, cardService, profileSource);
+    EmployeeController employeeController(server, employeeService, cardService);
     CitizenController citizenController(server, employeeService, auth, restLogService, apiKeyService);
     CardController cardController(server, cardService, auth, restLogService, apiKeyService);
     ApiKeyController apiKeyController(server, apiKeyService);
     DashboardController dashboardController(server, db);
     RestLogController restLogController(server, restLogService);
-    UserListController userListController(server, cardService, profileSource, auth,
+    UserListController userListController(server, cardService, auth,
                                           restLogService, apiKeyService);
 
     server.set_error_handler([](const httplib::Request&, httplib::Response& res) {
@@ -138,7 +136,10 @@ int main(int argc, char** argv) {
 
     return 0;
     } catch (const std::exception& e) {
-        std::cerr << "Invalid config/user_profile.json: " << e.what() << "\n";
+        // Startup failure. An unhandled exception here gives a Windows crash
+        // dialog and a confusing exit code; a printed reason and a non-zero
+        // return is what "refused to start" should look like.
+        std::cerr << "Startup failed: " << e.what() << "\n";
         return 1;
     }
 }

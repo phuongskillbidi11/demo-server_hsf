@@ -1,7 +1,0 @@
-{
-  "default_role": "employee",
-  "contractors": [
-    { "employee_code": "NT001", "start_date": "2026-09-01", "expiry_date": "2027-02-28" },
-    { "employee_code": "NT002", "start_date": "2026-10-15", "expiry_date": "2027-04-30" }
-  ]
-}

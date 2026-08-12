@@ -45,9 +45,8 @@ std::string toIsoUtc(std::string timestamp) {
 
 }  // namespace
 
-OutboxService::OutboxService(Database& db, UserProfileSource& profileSource,
-                             AmqpPublisher& publisher)
-    : db_(db), profileSource_(profileSource), publisher_(publisher) {}
+OutboxService::OutboxService(Database& db, AmqpPublisher& publisher)
+    : db_(db), publisher_(publisher) {}
 
 OutboxService::~OutboxService() {
     stop();
@@ -56,7 +55,8 @@ OutboxService::~OutboxService() {
 void OutboxService::enqueueCardIssued(long long employeeId, const std::string& cardUid) {
     // The CardService caller already owns db_.mutex(); locking it again would deadlock.
     Statement profileRow(db_.handle(), R"sql(
-        SELECT e.employee_code, e.full_name, c.register_time, e.gender
+        SELECT e.employee_code, e.full_name, c.register_time, e.gender,
+               e.role, e.contract_start, e.contract_end
         FROM employees e
         JOIN cards c ON c.employee_id = e.id
         WHERE e.id = ? AND c.card_uid = ? AND c.active = 1
@@ -70,15 +70,15 @@ void OutboxService::enqueueCardIssued(long long employeeId, const std::string& c
                                  "'");
     }
 
-    const std::string employeeCode = profileRow.getText(0);
-    const auto resolved = profileSource_.resolve(employeeCode);
+    // Role, gender and the contract window all come off the employee row now.
+    // There is no config left to disagree with it and nothing to resolve.
     UserProfile profile{profileRow.getText(1),
                         cardUid,
                         profileRow.getText(3),
-                        resolved.role,
+                        profileRow.getText(4),
                         toIsoUtc(profileRow.getText(2)),
-                        resolved.start_date,
-                        resolved.expiry_date};
+                        profileRow.getText(5),
+                        profileRow.getText(6)};
 
     Statement insert(db_.handle(),
                      "INSERT INTO outbox (event_type, payload) VALUES ('card.issued', '')");

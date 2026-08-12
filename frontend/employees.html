@@ -139,6 +139,26 @@
                         </select>
                     </div>
                     <div class="mb-2">
+                        <label class="form-label">Role</label>
+                        <select class="form-select" id="role" onchange="onRoleChanged()">
+                            <option value="employee">Nhan vien</option>
+                            <option value="contractor">Nha thau</option>
+                        </select>
+                    </div>
+                    <!-- Only a contractor has a contract window. The fields are hidden
+                         rather than merely ignored for employees, so nobody fills them
+                         in and then wonders why the value vanished on save. -->
+                    <div id="contractFields" style="display: none;">
+                        <div class="mb-2">
+                            <label class="form-label">Hop dong tu ngay</label>
+                            <input type="date" class="form-control" id="startDate">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Den ngay</label>
+                            <input type="date" class="form-control" id="expiryDate">
+                        </div>
+                    </div>
+                    <div class="mb-2">
                         <label class="form-label">Status</label>
                         <select class="form-select" id="status">
                             <option value="1">Active</option>
@@ -170,6 +190,10 @@
                 .forEach((id) => (document.getElementById(id).value = ""));
             document.getElementById("employeeCode").disabled = false;
             document.getElementById("gender").value = "";
+            document.getElementById("role").value = "employee";
+            document.getElementById("startDate").value = "";
+            document.getElementById("expiryDate").value = "";
+            onRoleChanged();
             document.getElementById("status").value = "1";
         }
 
@@ -186,8 +210,24 @@
             document.getElementById("position").value = employee.position;
             document.getElementById("phone").value = employee.phone;
             document.getElementById("gender").value = employee.gender || "";
+            document.getElementById("role").value = employee.role || "employee";
+            document.getElementById("startDate").value = employee.start_date || "";
+            document.getElementById("expiryDate").value = employee.expiry_date || "";
+            onRoleChanged();
             document.getElementById("status").value = String(employee.status);
             employeeModal.show();
+        }
+
+        function onRoleChanged() {
+            const isContractor = document.getElementById("role").value === "contractor";
+            document.getElementById("contractFields").style.display = isContractor ? "" : "none";
+            if (!isContractor) {
+                // Cleared, not just hidden: the server rejects an employee that
+                // carries a contract window, and leaving stale values in hidden
+                // inputs turns a role change into a 400 nobody can see the cause of.
+                document.getElementById("startDate").value = "";
+                document.getElementById("expiryDate").value = "";
+            }
         }
 
         async function saveEmployee() {
@@ -201,6 +241,9 @@
                 position: document.getElementById("position").value,
                 phone: document.getElementById("phone").value,
                 gender: document.getElementById("gender").value,
+                role: document.getElementById("role").value,
+                start_date: document.getElementById("startDate").value,
+                expiry_date: document.getElementById("expiryDate").value,
                 status: parseInt(document.getElementById("status").value, 10),
             };
             try {

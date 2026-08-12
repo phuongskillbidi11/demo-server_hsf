@@ -11,7 +11,8 @@ namespace {
 
 const char* kListSelect =
     "SELECT c.id, c.employee_id, c.card_uid, c.active, c.register_time, c.machine_id, "
-    "e.employee_code, e.full_name, e.citizen_id, e.gender "
+    "e.employee_code, e.full_name, e.citizen_id, e.gender, "
+    "e.role, e.contract_start, e.contract_end "
     "FROM cards c JOIN employees e ON e.id = c.employee_id ";
 
 Card mapCardRow(Statement& stmt) {
@@ -26,6 +27,9 @@ Card mapCardRow(Statement& stmt) {
     c.employee_name = stmt.getText(7);
     c.citizen_id = stmt.getText(8);
     c.employee_gender = stmt.getText(9);
+    c.employee_role = stmt.getText(10);
+    c.employee_contract_start = stmt.getText(11);
+    c.employee_contract_end = stmt.getText(12);
     return c;
 }
 

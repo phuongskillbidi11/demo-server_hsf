@@ -1,6 +1,9 @@
-#include "EmployeeController.h"
+﻿#include "EmployeeController.h"
 
+#include <cctype>
+#include <cstddef>
 #include <nlohmann/json.hpp>
+#include <string>
 
 #include "../utils/JsonResponse.h"
 
@@ -18,24 +21,52 @@ Employee employeeFromJson(const json& body) {
     e.position = body.value("position", "");
     e.phone = body.value("phone", "");
     e.gender = body.value("gender", "");
+    e.role = body.value("role", "employee");
+    e.contract_start = body.value("start_date", "");
+    e.contract_end = body.value("expiry_date", "");
     e.status = body.value("status", 1);
     return e;
 }
 
-}  // namespace
-
-json EmployeeController::withRole(const Employee& employee) const {
-    // Role, start_date and expiry_date are not stored on the employee -- they come
-    // from config, keyed by employee_code (spec.md D3). Merged in here so the admin
-    // UI can show who is a contractor; the Employee model stays an honest picture
-    // of the table.
-    json body = employee.toJson();
-    const auto resolved = profileSource_.resolve(employee.employee_code);
-    body["role"] = resolved.role;
-    body["start_date"] = resolved.start_date;
-    body["expiry_date"] = resolved.expiry_date;
-    return body;
+bool isIsoDate(const std::string& value) {
+    if (value.size() != 10 || value[4] != '-' || value[7] != '-') return false;
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        if (i == 4 || i == 7) continue;
+        if (!std::isdigit(static_cast<unsigned char>(value[i]))) return false;
+    }
+    return true;
 }
+
+// Returns an error message, or empty when the employee is coherent.
+//
+// These are the four rules that used to live in UserProfileSource's config
+// loader. They did not stop being necessary when the data moved onto the row --
+// they moved with it. A contractor with no end date never expires, and a window
+// that ends before it starts is nonsense that some later comparison will read as
+// "expired" or "not yet valid" depending on which way it happens to be written.
+std::string validateRole(const Employee& e) {
+    if (e.role != "employee" && e.role != "contractor") {
+        return "role must be 'employee' or 'contractor'";
+    }
+    if (e.role == "employee") {
+        if (!e.contract_start.empty() || !e.contract_end.empty()) {
+            return "an employee must not carry a contract window";
+        }
+        return "";
+    }
+    if (e.contract_start.empty() || e.contract_end.empty()) {
+        return "a contractor needs both start_date and expiry_date";
+    }
+    if (!isIsoDate(e.contract_start) || !isIsoDate(e.contract_end)) {
+        return "dates must be YYYY-MM-DD";
+    }
+    if (e.contract_start > e.contract_end) {
+        return "start_date is after expiry_date";
+    }
+    return "";
+}
+
+}  // namespace
 
 void EmployeeController::registerRoutes(httplib::Server& server) {
     server.Get("/api/employees", [this](const httplib::Request& req, httplib::Response& res) {
@@ -48,7 +79,7 @@ void EmployeeController::registerRoutes(httplib::Server& server) {
 
         auto employees = employeeService_.list(opts);
         json arr = json::array();
-        for (auto& e : employees) arr.push_back(withRole(e));
+        for (auto& e : employees) arr.push_back(e.toJson());
         JsonResponse::ok(res, arr);
     });
 
@@ -59,7 +90,7 @@ void EmployeeController::registerRoutes(httplib::Server& server) {
             JsonResponse::error(res, 404, "Employee not found");
             return;
         }
-        JsonResponse::ok(res, withRole(*employee));
+        JsonResponse::ok(res, employee->toJson());
     });
 
     server.Get(R"(/api/employees/(\d+)/history)",
@@ -83,6 +114,11 @@ void EmployeeController::registerRoutes(httplib::Server& server) {
         Employee input = employeeFromJson(body);
         if (input.employee_code.empty() || input.full_name.empty() || input.citizen_id.empty()) {
             JsonResponse::error(res, 400, "employee_code, full_name and citizen_id are required");
+            return;
+        }
+        const std::string roleError = validateRole(input);
+        if (!roleError.empty()) {
+            JsonResponse::error(res, 400, roleError);
             return;
         }
 
@@ -113,6 +149,11 @@ void EmployeeController::registerRoutes(httplib::Server& server) {
             JsonResponse::error(res, 400, "full_name and citizen_id are required");
             return;
         }
+        const std::string roleError = validateRole(input);
+        if (!roleError.empty()) {
+            JsonResponse::error(res, 400, roleError);
+            return;
+        }
 
         if (!employeeService_.update(id, input)) {
             JsonResponse::error(res, 404, "Employee not found");
@@ -132,3 +173,4 @@ void EmployeeController::registerRoutes(httplib::Server& server) {
                       JsonResponse::ok(res, json::object(), "Employee deleted");
                   });
 }
+

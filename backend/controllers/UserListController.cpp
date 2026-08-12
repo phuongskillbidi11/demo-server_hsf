@@ -14,14 +14,19 @@ void UserListController::registerRoutes(httplib::Server& server) {
             for (const Card& card : cardService_.list()) {
                 if (!card.active) continue;
 
-                const auto resolved = profileSource_.resolve(card.employee_code);
                 std::string issuedAt = card.register_time;
                 std::replace(issuedAt.begin(), issuedAt.end(), ' ', 'T');
                 issuedAt += 'Z';
 
-                UserProfile profile{card.employee_name, card.card_uid, card.employee_gender,
-                                    resolved.role,      issuedAt,      resolved.start_date,
-                                    resolved.expiry_date};
+                // Role and the contract window come straight off the employee row
+                // now, like gender. There is no second source to disagree with.
+                UserProfile profile{card.employee_name,
+                                    card.card_uid,
+                                    card.employee_gender,
+                                    card.employee_role,
+                                    issuedAt,
+                                    card.employee_contract_start,
+                                    card.employee_contract_end};
                 arr.push_back(profile.toJson());
             }
 
