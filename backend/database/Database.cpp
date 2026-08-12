@@ -129,4 +129,16 @@ void Database::initSchema() {
     )sql");
 
     exec("CREATE INDEX IF NOT EXISTS idx_rest_log_timestamp ON rest_log(timestamp);");
+
+    exec(R"sql(
+        CREATE TABLE IF NOT EXISTS outbox (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_type  TEXT NOT NULL,
+            payload     TEXT NOT NULL,
+            created_at  DATETIME NOT NULL DEFAULT (datetime('now')),
+            sent_at     DATETIME
+        );
+    )sql");
+
+    exec("CREATE INDEX IF NOT EXISTS idx_outbox_unsent ON outbox(id) WHERE sent_at IS NULL;");
 }
